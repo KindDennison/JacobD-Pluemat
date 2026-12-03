@@ -73,18 +73,6 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 18px 18
 @keyframes tick{to{transform:translateX(-50%)}}
 .strip .chip{width:auto;max-width:none;white-space:nowrap;flex:none}
 .strip .lbl{color:var(--red);font-weight:700}
-
-/* day view: one day at a time, same chip markup as the calendar */
-.dayview{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
-.dbar{display:flex;align-items:center;gap:8px;flex:none}
-.dbar button{min-width:44px;min-height:40px;font-size:20px;line-height:1}
-.dtitle{flex:1;text-align:center;font-size:17px;min-width:0}
-.dtitle .badge{margin-left:8px;background:var(--amber);color:#1a1200;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700;vertical-align:2px;white-space:nowrap}
-.dchips{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:3px;align-content:start}
-.dgh{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;margin:6px 0 2px}
-.dsub{font-size:12px;color:var(--mute);margin:-1px 0 4px 11px}
-.dempty{color:var(--mute);padding:24px 8px;text-align:center}
-
 .tv .day{min-height:0}
 .tv .cal{overflow:hidden;grid-template-rows:minmax(0,1fr)}
 .tv .mgrid{grid-template-rows:auto repeat(var(--n),minmax(0,1fr))}
@@ -122,24 +110,7 @@ form label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(-
 form .full{grid-column:1/-1}
 .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .hist{grid-column:1/-1;font-size:13px;color:var(--mute)}
-
-@media(pointer:coarse){
-  .chip{padding:8px 10px}
-  input,select,textarea{min-height:40px;font-size:16px}
-}
-@media(max-width:700px){
-  h1{font-size:18px}
-  header,main{padding-left:12px;padding-right:12px}
-  .wd{display:inline;color:var(--mute)}
-  .pad{display:none}
-  .mgrid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:auto}
-  .dow{display:none}
-  .day.we:not(:has(.chip)){display:none}
-  .day:not(:has(.chip)):not(.today){min-height:34px}
-  .tools input,.tools select{max-width:none!important;width:100%}
-  #list table th:nth-child(5),#list table td:nth-child(5),
-  #list table th:nth-child(8),#list table td:nth-child(8){display:none}
-}
+@media(max-width:700px){.wd{display:inline;color:var(--mute)}h1{font-size:18px}header,main{padding-left:12px;padding-right:12px}.pad{display:none}.mgrid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:auto}.dow{display:none}.day.we:not(:has(.chip)){display:none}.day:not(:has(.chip)):not(.today){min-height:34px}}
 @media(prefers-reduced-motion:no-preference){.chip.late{animation:pulse 2.4s ease-in-out infinite}}
 @keyframes pulse{50%{filter:brightness(1.25)}}
 </style>
@@ -151,7 +122,7 @@ form .full{grid-column:1/-1}
   <span class="sp"></span>
   <span id="clock"></span>
   <div class="ctl tools">
-    <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="day">Day</button><button data-view="list">List</button></div>
+    <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="list">List</button></div>
     <div class="seg" id="navSeg"><button data-n="-1" aria-label="Previous week">‹</button><button data-n="0">This week</button><button data-n="1" aria-label="Next week">›</button></div>
     <button type="button" id="tlBtn">Project timeline</button>
     <button id="tvBtn">TV mode</button>
@@ -173,15 +144,6 @@ form .full{grid-column:1/-1}
     <select id="fs" style="max-width:180px"><option value="open">Open</option><option value="late">Overdue</option><option value="done">Delivered</option><option value="all">All</option></select>
   </div>
   <div class="cal" id="cal"></div>
-  <div class="dayview" id="dayview" style="display:none">
-    <div class="dbar">
-      <button id="dprev" aria-label="Previous day">‹</button>
-      <div class="dtitle" id="dtitle"></div>
-      <button id="dtoday">Today</button>
-      <button id="dnext" aria-label="Next day">›</button>
-    </div>
-    <div class="dchips" id="dchips"></div>
-  </div>
   <div class="list" id="list" style="display:none"></div>
 </main>
 
@@ -228,10 +190,9 @@ const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y
 const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 const nice = s => s ? parse(s).toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short", year:"numeric"}) : "No date";
 
-let items = [], view = "cal", off = 0, editing = null, dayCur = iso(new Date());
+let items = [], view = "cal", off = 0, editing = null;
 const params = new URLSearchParams(location.search);
 if (params.get("view") === "list") view = "list";
-if (params.get("view") === "day") view = "day";
 
 function status(it){
   const t = iso(new Date());
@@ -264,11 +225,10 @@ function render(){
   $("stats").innerHTML = `<span class="late"><b>${late}</b>overdue</span><span><b>${week}</b>due in 7 days</span><span><b>${done}</b>delivered today</span>`;
   $("viewSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   $("cal").style.display = view === "cal" ? "grid" : "none";
-  $("dayview").style.display = view === "day" ? "flex" : "none";
   $("list").style.display = view === "list" ? "block" : "none";
   $("listTools").style.display = view === "list" ? "flex" : "none";
   $("navSeg").style.display = view === "cal" ? "" : "none";
-  view === "cal" ? renderCal() : view === "day" ? renderDay() : renderList();
+  view === "cal" ? renderCal() : renderList();
 }
 
 function setTicker(html){
@@ -307,26 +267,6 @@ function renderCal(){
   const f = (d, y) => d.toLocaleDateString("en-GB", {day:"numeric", month:"short", ...(y ? {year:"numeric"} : {})});
   $("cal").innerHTML = `<section class="mon mc0"><div class="mh">${f(start)} – ${f(end, true)}</div><div class="mgrid" style="--n:5">${h}</div></section>`;
   fitTV();
-}
-
-function renderDay(){
-  const today = iso(new Date());
-  const list = items.filter(i => i.due === dayCur)
-    .sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
-  const old = items.filter(i => status(i) === "late" && i.due < dayCur)
-    .sort((a,b) => a.due.localeCompare(b.due));
-
-  $("dtitle").innerHTML = `<b>${parse(dayCur).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}</b>` +
-    (dayCur === today ? `<span class="badge">Today</span>` : "");
-
-  let h = "";
-  if (old.length)
-    h += `<div class="dgh">Overdue (${old.length})</div>` +
-      old.map(i => chipHTML(i) + `<div class="dsub">${esc(i.part)}${i.qty > 1 ? " ×" + i.qty : ""}${i.ref ? " · PO " + esc(i.ref) : ""} · was due ${esc(i.due)}</div>`).join("");
-  if (list.length)
-    h += `<div class="dgh">Due this day (${list.length})</div>` + list.map(chipHTML).join("");
-  if (!h) h = `<p class="dempty">Nothing due. Use the arrows to move through the week, or “Add delivery” to log one.</p>`;
-  $("dchips").innerHTML = h;
 }
 
 // TV only: shrink or drop chips until every day fits its cell, so no text is cut off mid-line.
@@ -400,18 +340,6 @@ document.addEventListener("click", e => {
 $("viewSeg").onclick = e => { if (e.target.dataset.view) { view = e.target.dataset.view; render(); } };
 $("navSeg").onclick = e => { const n = e.target.dataset.n; if (n !== undefined) { off = n === "0" ? 0 : off + +n; render(); } };
 $("q").oninput = $("fs").onchange = renderList;
-
-$("dprev").onclick = () => { dayCur = iso(addDays(parse(dayCur), -1)); renderDay(); };
-$("dnext").onclick = () => { dayCur = iso(addDays(parse(dayCur),  1)); renderDay(); };
-$("dtoday").onclick = () => { dayCur = iso(new Date()); renderDay(); };
-let tx = null;
-$("dayview").addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, {passive:true});
-$("dayview").addEventListener("touchend", e => {
-  if (tx === null) return;
-  const dx = e.changedTouches[0].clientX - tx; tx = null;
-  if (Math.abs(dx) < 50) return;
-  dayCur = iso(addDays(parse(dayCur), dx < 0 ? 1 : -1)); renderDay();
-}, {passive:true});
 
 function tv(on){
   document.body.classList.toggle("tv", on);
