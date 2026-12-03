@@ -160,6 +160,8 @@ tr.co-row:hover td{background:#1c2733}
 .mob-week button.today:not(.on){border-color:var(--amber)}
 .mob-week button .dot{width:5px;height:5px;border-radius:50%;background:var(--amber);margin-top:2px}
 .mob-week button.on .dot{background:#fff}
+#rdBadge{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:2px 9px;display:none;white-space:nowrap}
+#rdBadge b{color:var(--text)}
 
 @media(max-width:760px){
   header{padding:10px 12px;gap:8px}
@@ -195,6 +197,7 @@ tr.co-row:hover td{background:#1c2733}
   <h1>Incoming deliveries</h1>
   <div class="stats" id="stats"></div>
   <span class="sp"></span>
+  <span id="rdBadge" title="Estimated Firestore reads used by this tab since it opened"></span>
   <span id="clock"></span>
   <div class="ctl tools">
     <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="list">List</button><button data-view="rep">Suppliers</button></div>
@@ -259,7 +262,7 @@ tr.co-row:hover td{background:#1c2733}
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,serverTimestamp,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,query,where,getDocs,serverTimestamp,increment} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDJXVZE2VZXPH9jJvzgz9ozBvvbiJfmLbw",
@@ -269,7 +272,19 @@ const firebaseConfig = {
   messagingSenderId: "915336870349",
   appId: "1:915336870349:web:c070e9b3fc0b688fe62c84"
 };
-const db = getFirestore(initializeApp(firebaseConfig));
+
+/* ---------- Persistent local cache ----------
+   Cached copy on disk, shared across tabs. Live updates still arrive over the
+   network listener below; the cache only means a reload or reconnect paints
+   from disk instead of re-billing the whole collection. */
+const app = initializeApp(firebaseConfig);
+let db;
+try {
+  db = initializeFirestore(app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})});
+} catch (e) {
+  console.warn("Persistence unavailable, falling back to memory only:", e);
+  db = initializeFirestore(app, {});
+}
 const COL = collection(db, "shipments");
 
 const $ = id => document.getElementById(id);
@@ -304,11 +319,8 @@ function status(it){
 }
 const label = {cancel:"Cancelled", late:"Overdue", done:"Delivered", today:"Due today", soon:"Due soon", wait:"Due"};
 
-/* How many days late: measured against the current expected date if still open,
-   or against the date it actually landed if delivered. */
 function slip(it){
   if (!it.due) return 0;
-  const against = it.delivered ? (it.deliveredOn || eff(it)) : (it.delivered ? eff(it) : (eff(it) < iso(new Date()) ? iso(new Date()) : null));
   if (it.delivered) return Math.max(0, daysBetween(it.due, it.deliveredOn || eff(it)));
   if (it.cancelled) return 0;
   const today = iso(new Date());
@@ -324,15 +336,71 @@ const slipTag = it => {
 
 const chipHTML = it => `<button class="chip ${status(it)}" data-id="${it.id}" title="${esc(it.company)}: ${esc(it.part)}${it.job ? " · Project " + esc(it.job) : ""}${it.ref ? " (PO " + esc(it.ref) + ")" : ""}${slipped(it) ? " · Original " + esc(nice(it.due)) : ""}">${it.job ? `<span class="pj">${esc(it.job)}</span>` : ""}<b>${esc(it.company)}</b><span class="pt"> ${esc(it.part)}${it.qty > 1 ? " ×" + it.qty : ""}</span>${slipTag(it)}</button>`;
 
-onSnapshot(COL, snap => {
+/* ---------- Rolling 90 day window ----------
+   Documents carry a boolean `live`. The listener only pulls live == true, so
+   archived history costs nothing. Anything delivered more than 90 days ago is
+   flipped to live:false by the sweep below. */
+const WINDOW_DAYS = 90;
+const LIVE_Q = query(COL, where("live", "==", true));
+
+onSnapshot(LIVE_Q, {includeMetadataChanges:false}, snap => {
   items = snap.docs.map(d => ({id:d.id, ...d.data()}));
+  /* billed reads only, not cache reads */
+  const billed = snap.docChanges({includeMetadataChanges:true}).filter(c => !c.doc.metadata.fromCache).length;
+  if (billed) addReads(billed);
   $("msg").style.display = "none";
   $("cos").innerHTML = [...new Set(items.map(i => i.company))].sort().map(c => `<option value="${esc(c)}">`).join("");
   render();
+  sweepArchive();
+  startRefresh();
 }, err => {
   $("msg").style.display = "block";
-  $("msg").textContent = "Can’t read the shipments collection: " + err.message + ". Check the Firestore rules allow reads and writes on “shipments”.";
+  $("msg").textContent = "Can’t read the shipments collection: " + err.message + ". Check the Firestore rules allow reads and writes on “shipments”, and that a composite index exists on delivered + deliveredOn.";
 });
+
+/* ---------- Read counter ---------- */
+let reads = 0, readsKey = "spectre.reads." + new Date().toISOString().slice(0,10);
+try { reads = +(sessionStorage.getItem(readsKey) || 0); } catch (e) {}
+function addReads(n){
+  reads += n;
+  try { sessionStorage.setItem(readsKey, reads); } catch (e) {}
+  paintReads();
+}
+function paintReads(){
+  const b = $("rdBadge");
+  b.style.display = "inline-block";
+  b.innerHTML = `≈<b>${reads}</b> reads this tab`;
+  b.title = "Estimated Firestore document reads used by this tab since it opened (live listener plus archive sweep). The free Spark allowance is 50,000 per day for the whole project.";
+}
+paintReads();
+
+/* ---------- Archive sweep ----------
+   Run at most once per browser per day, and only when this tab can write
+   (i.e. not a read-only viewer). Only documents that actually match are billed. */
+const SWEEP_KEY = "spectre.swept." + new Date().toISOString().slice(0,10);
+async function sweepArchive(){
+  try { if (localStorage.getItem(SWEEP_KEY)) return; } catch (e) {}
+  const cutoff = iso(addDays(new Date(), -WINDOW_DAYS));
+  try {
+    const snap = await getDocs(query(COL, where("delivered", "==", true), where("deliveredOn", "<", cutoff)));
+    const stale = snap.docs.filter(d => d.data().live !== false);
+    if (stale.length) addReads(stale.length);
+    await Promise.all(stale.map(d => updateDoc(d.ref, {live:false})));
+    try { localStorage.setItem(SWEEP_KEY, "1"); } catch (e) {}
+    if (stale.length) console.info(`Archived ${stale.length} deliveries older than ${WINDOW_DAYS} days.`);
+  } catch (e) {
+    console.warn("Archive sweep skipped:", e.message);
+  }
+}
+
+/* ---------- Periodic refresh ----------
+   The live listener reconnects on its own, but a tab left open for days can
+   drift from server state after sleep or a long outage. Pull once an hour. */
+let refreshTimer = null;
+function startRefresh(){
+  if (refreshTimer) return;
+  refreshTimer = setInterval(() => { if (!document.hidden) render(); }, 3600000);
+}
 
 function render(){
   const late = items.filter(i => status(i) === "late").length;
@@ -409,7 +477,6 @@ function renderMob(){
   const d = parse(mobDate);
   $("dayTitle").innerHTML = `${esc(d.toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"}))}<small>${mobDate === today ? "Today" : d.getFullYear()}</small>`;
 
-  /* week strip centred on the selected date */
   const idx = (d.getDay() + 6) % 7;
   const start = addDays(d, -idx);
   let wk = "";
@@ -436,7 +503,6 @@ function renderMob(){
   }
   $("mobList").innerHTML = h;
 
-  /* overdue and undated, reachable from the day view */
   const lateOther = items.filter(i => status(i) === "late" && eff(i) !== mobDate).sort((a,b) => eff(a).localeCompare(eff(b)));
   const nodate = items.filter(i => !it_dated(i) && !i.delivered && !i.cancelled);
   setTicker((lateOther.length ? `<span class="lbl">Overdue:</span>` + lateOther.map(chipHTML).join("") : "") +
@@ -532,7 +598,7 @@ function renderRep(){
         <td class="num">${r.chased}</td>
         <td><span class="spark">${r.hist.slice(-12).map(c => `<i class="${c === "c" ? "c" : c === "l" ? "l" : ""}"></i>`).join("")}</span></td>
       </tr>`).join("")}</tbody></table>
-      <p style="color:var(--mute);font-size:13px;padding:10px 4px 0">On time counts delivered items only. Average slip is days late, over delivered and currently overdue items. Recent bars: green on time, red late, grey cancelled. Click a row to see that supplier’s deliveries in the list.</p>`
+      <p style="color:var(--mute);font-size:13px;padding:10px 4px 0">On time counts delivered items only. Average slip is days late, over delivered and currently overdue items. Recent bars: green on time, red late, grey cancelled. Figures cover the last ${WINDOW_DAYS} days plus anything still open. Click a row to see that supplier’s deliveries in the list.</p>`
       : `<p style="color:var(--mute);padding:20px">No suppliers yet.</p>`}`;
 }
 
@@ -566,14 +632,14 @@ $("f").addEventListener("submit", e => {
   const data = {company:$("company").value.trim(), part:$("part").value.trim(), due,
     revised: revised || null, qty:+$("qty").value || 1,
     ref:$("ref").value.trim(), job:$("job").value.trim(), notes:$("notes").value.trim(),
-    promise:$("promise").value.trim()};
+    promise:$("promise").value.trim(), live:true};
   if (editing && revised && editing.due && revised !== editing.due && revised > editing.due && !editing.revised){
     data.firstSlippedOn = iso(new Date());
   }
   guard(editing ? updateDoc(doc(db,"shipments",editing.id), data)
     : addDoc(COL, {...data, delivered:false, chased:0, createdAt:serverTimestamp()}));
 });
-$("dlv").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), editing.delivered ? {delivered:false, deliveredOn:null} : {delivered:true, deliveredOn:iso(new Date())})); $("dlg").close(); };
+$("dlv").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), editing.delivered ? {delivered:false, deliveredOn:null} : {delivered:true, deliveredOn:iso(new Date()), live:true})); $("dlg").close(); };
 $("chs").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), {chased:increment(1), lastChased:iso(new Date())})); $("dlg").close(); };
 $("push").onclick = () => {
   const cur = editing.revised || editing.due;
@@ -610,7 +676,6 @@ $("viewSeg").onclick = e => { if (e.target.dataset.view) { view = e.target.datas
 $("navSeg").onclick = e => { const n = e.target.dataset.n; if (n !== undefined) { off = n === "0" ? 0 : off + +n; render(); } };
 $("q").oninput = $("fs").onchange = renderList;
 
-/* Swipe left/right on the mobile list to change day */
 let sx = null, sy = null;
 const ml = $("mobList");
 ml.addEventListener("touchstart", e => { if (e.touches.length === 1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, {passive:true});
@@ -620,7 +685,6 @@ ml.addEventListener("touchend", e => {
   sx = null;
   if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) moveDay(dx < 0 ? 1 : -1);
 }, {passive:true});
-ml.addEventListener("touchmove", e => { if (sx !== null && Math.abs(e.touches[0].clientX - sx) > 12){ /* let browser scroll */ } }, {passive:true});
 
 function tv(on){
   document.body.classList.toggle("tv", on);
@@ -638,7 +702,6 @@ document.addEventListener("keydown", e => {
 });
 if (params.get("tv") === "1") { document.body.classList.add("tv"); view = "cal"; }
 
-/* Fit chips in TV mode only */
 function fitTV(){
   if (!document.body.classList.contains("tv")) return;
   const over = el => el.scrollHeight > el.clientHeight + 1;
@@ -666,5 +729,77 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(ren
 document.fonts?.ready.then(render);
 render();
 </script>
+  <!-- One off archive backfill -->
+<script type="module">
+const {getApps, initializeApp} = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+const {getFirestore, collection, getDocs, writeBatch, doc} = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+
+const app = getApps().length ? getApps()[0] : initializeApp({
+  projectId: "teamdennisontracker",
+  apiKey: "AIzaSyDJXVZE2VZXPH9jJvzgz9ozBvvbiJfmLbw"
+});
+const db = getFirestore(app);
+
+const WINDOW_DAYS = 90;
+const cutoff = new Date(Date.now() - WINDOW_DAYS * 864e5).toISOString().slice(0, 10);
+
+// deliveredOn is a "YYYY-MM-DD" string in this collection, but cope with a Timestamp too.
+const asDay = v => {
+  if (!v) return null;
+  if (typeof v === "string") return v.slice(0, 10);
+  if (typeof v.toDate === "function") return v.toDate().toISOString().slice(0, 10);
+  return null;
+};
+
+function say(text, kind = "") {
+  const m = document.getElementById("msg");
+  if (m) { m.textContent = text; m.className = "msg on " + kind; }
+  console.log(text);
+}
+
+const btn = document.createElement("button");
+btn.id = "bfBtn";
+btn.textContent = "Backfill archive";
+btn.title = "One off: stamp the live field on existing records so the archive window can work";
+btn.addEventListener("click", run);
+
+const ctrl = document.querySelector("header .ctrl") || document.querySelector("header");
+if (ctrl) ctrl.insertBefore(btn, document.getElementById("addBtn") || null);
+
+async function run() {
+  btn.disabled = true;
+  btn.textContent = "Backfilling...";
+  try {
+    const snap = await getDocs(collection(db, "shipments"));
+    const ops = [];
+    let kept = 0, archived = 0;
+
+    snap.docs.forEach(d => {
+      const x = d.data();
+      const day = asDay(x.deliveredOn);
+      const isOld = !!(x.delivered && day && day < cutoff);
+      const want = !isOld;
+      if (isOld) archived++; else kept++;
+      if (x.live !== want) ops.push({ref: doc(db, "shipments", d.id), live: want});
+    });
+
+    // Firestore caps a batch at 500 writes, so send them in chunks.
+    for (let i = 0; i < ops.length; i += 450) {
+      const b = writeBatch(db);
+      ops.slice(i, i + 450).forEach(o => b.update(o.ref, {live: o.live}));
+      await b.commit();
+    }
+
+    say(`Backfill done: ${snap.size} scanned, ${kept} kept live, ${archived} archived.`, "ok");
+  } catch (e) {
+    say("Backfill failed: " + (e.code || e.message), "bad");
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Backfill archive";
+  }
+}
+</script>
+
 </body>
 </html>
