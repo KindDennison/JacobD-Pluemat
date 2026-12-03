@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Incoming deliveries</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -10,7 +10,7 @@
 :root{--bg:#0f151c;--panel:#17202a;--line:#263341;--text:#e6edf3;--mute:#8b9bab;--green:#1f9d55;--red:#e5484d;--amber:#e9a23b;--blue:#4c8dff;--r:6px}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font:16px/1.4 "Barlow Semi Condensed",system-ui,Segoe UI,Arial,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}
+body{background:var(--bg);color:var(--text);font:16px/1.4 "Barlow Semi Condensed",system-ui,Segoe UI,Arial,sans-serif;display:flex;flex-direction:column}
 header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
 h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
 .sp{flex:1}
@@ -70,23 +70,20 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 18px 18
 .strip.run{-webkit-mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent);mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)}
 .strip.run .track{animation:tick var(--dur,40s) linear infinite}
 .strip.run:hover .track{animation-play-state:paused}
-@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes tick{to{transform:translateX(-50%)}}
 .strip .chip{width:auto;max-width:none;white-space:nowrap;flex:none}
 .strip .lbl{color:var(--red);font-weight:700}
 
-/* single day view: phones, and optional on desktop */
-.dayview{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+/* day view: one day at a time, same chip markup as the calendar */
+.dayview{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 .dbar{display:flex;align-items:center;gap:8px;flex:none}
-.dbar button{min-width:44px;min-height:44px;font-size:20px;line-height:1}
+.dbar button{min-width:44px;min-height:40px;font-size:20px;line-height:1}
 .dtitle{flex:1;text-align:center;font-size:17px;min-width:0}
 .dtitle .badge{margin-left:8px;background:var(--amber);color:#1a1200;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700;vertical-align:2px;white-space:nowrap}
-.dchips{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
-.dgroup{display:flex;flex-direction:column;gap:6px}
-.dgh{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;margin-top:2px}
-.dchips .chip{font-size:16px;padding:10px 12px;border-left-width:6px;line-height:1.3}
-.dchips .chip .pt{display:block;color:var(--mute);font-size:13px;margin-top:2px}
-.dchips .sub{font-size:13px;color:var(--mute);margin:-4px 0 4px 12px}
-.empty{color:var(--mute);padding:24px 8px;text-align:center}
+.dchips{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:3px;align-content:start}
+.dgh{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;margin:6px 0 2px}
+.dsub{font-size:12px;color:var(--mute);margin:-1px 0 4px 11px}
+.dempty{color:var(--mute);padding:24px 8px;text-align:center}
 
 .tv .day{min-height:0}
 .tv .cal{overflow:hidden;grid-template-rows:minmax(0,1fr)}
@@ -116,9 +113,6 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 th{color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--bg)}
 .tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:600}
 .tag.late{background:var(--red)}.tag.done{background:var(--green)}.tag.soon,.tag.today{background:var(--amber);color:#1a1200}.tag.wait{background:var(--blue)}
-.tag.early{background:#2aa6a0}.tag.ontime{background:var(--green)}.tag.open{background:var(--amber);color:#1a1200}
-.sup{cursor:pointer}.sup:hover td{background:var(--panel)}.sub td{background:#111a24;font-size:14px;cursor:pointer}
-.pct{font-weight:700}.pct.g{color:#4cc27f}.pct.a{color:var(--amber)}.pct.r{color:var(--red)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:6px 8px;width:100%}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(520px,94vw)}
@@ -130,32 +124,23 @@ form .full{grid-column:1/-1}
 .hist{grid-column:1/-1;font-size:13px;color:var(--mute)}
 
 @media(pointer:coarse){
-  button{padding:9px 12px;min-height:40px}
   .chip{padding:8px 10px}
   input,select,textarea{min-height:40px;font-size:16px}
 }
 @media(max-width:700px){
-  header,main{padding-left:12px;padding-right:12px}
-  header{gap:8px 10px;padding-top:8px;padding-bottom:8px}
   h1{font-size:18px}
-  .stats{font-size:13px;gap:10px}
-  .stats b{font-size:16px}
-  .seg button{padding:8px 10px}
-  #clock{font-size:20px}
-  .legend{gap:8px;font-size:12px}
-  .legend .hide{display:none}
+  header,main{padding-left:12px;padding-right:12px}
+  .wd{display:inline;color:var(--mute)}
+  .pad{display:none}
+  .mgrid{grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:auto}
+  .dow{display:none}
+  .day.we:not(:has(.chip)){display:none}
+  .day:not(:has(.chip)):not(.today){min-height:34px}
   .tools input,.tools select{max-width:none!important;width:100%}
-  th,td{padding:6px 6px;font-size:14px}
-  /* list view: drop the columns that don't earn their space on a phone */
   #list table th:nth-child(5),#list table td:nth-child(5),
   #list table th:nth-child(8),#list table td:nth-child(8){display:none}
-  #perf table th:nth-child(4),#perf table td:nth-child(4),
-  #perf table th:nth-child(5),#perf table td:nth-child(5),
-  #perf table th:nth-child(9),#perf table td:nth-child(9){display:none}
-  form{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:no-preference){.chip.late{animation:pulse 2.4s ease-in-out infinite}}
-@media(prefers-reduced-motion:reduce){.strip.run .track{animation:none}}
 @keyframes pulse{50%{filter:brightness(1.25)}}
 </style>
 </head>
@@ -166,8 +151,9 @@ form .full{grid-column:1/-1}
   <span class="sp"></span>
   <span id="clock"></span>
   <div class="ctl tools">
-    <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="day">Day</button><button data-view="list">List</button><button data-view="perf">Suppliers</button></div>
+    <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="day">Day</button><button data-view="list">List</button></div>
     <div class="seg" id="navSeg"><button data-n="-1" aria-label="Previous week">‹</button><button data-n="0">This week</button><button data-n="1" aria-label="Next week">›</button></div>
+    <button type="button" id="tlBtn">Project timeline</button>
     <button id="tvBtn">TV mode</button>
   </div>
   <button class="pri" id="addBtn">Add delivery</button>
@@ -186,10 +172,6 @@ form .full{grid-column:1/-1}
     <input id="q" placeholder="Search company, part, reference" style="max-width:300px">
     <select id="fs" style="max-width:180px"><option value="open">Open</option><option value="late">Overdue</option><option value="done">Delivered</option><option value="all">All</option></select>
   </div>
-  <div class="tools" id="perfTools" style="display:none">
-    <select id="pp" style="max-width:190px"><option value="90">Last 3 months</option><option value="180" selected>Last 6 months</option><option value="365">Last 12 months</option><option value="0">All time</option></select>
-    <select id="pg" style="max-width:260px"><option value="0">On time = delivered by the date</option><option value="1">Allow 1 day grace</option><option value="2">Allow 2 days grace</option><option value="3">Allow 3 days grace</option></select>
-  </div>
   <div class="cal" id="cal"></div>
   <div class="dayview" id="dayview" style="display:none">
     <div class="dbar">
@@ -201,7 +183,6 @@ form .full{grid-column:1/-1}
     <div class="dchips" id="dchips"></div>
   </div>
   <div class="list" id="list" style="display:none"></div>
-  <div class="list" id="perf" style="display:none"></div>
 </main>
 
 <dialog id="dlg">
@@ -209,8 +190,7 @@ form .full{grid-column:1/-1}
     <label class="full">Company / supplier<input id="company" list="cos" required autocomplete="off"></label>
     <datalist id="cos"></datalist>
     <label class="full">Part / description<input id="part" required></label>
-    <label>Original delivery date<input id="orig" type="date"></label>
-    <label>Updated delivery date<input id="due" type="date" required></label>
+    <label>Due date<input id="due" type="date" required></label>
     <label>Quantity<input id="qty" type="number" min="1" value="1"></label>
     <label>PO / reference<input id="ref"></label>
     <label>Project number<input id="job"></label>
@@ -247,12 +227,11 @@ const iso = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") 
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
 const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 const nice = s => s ? parse(s).toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short", year:"numeric"}) : "No date";
-const narrow = () => matchMedia("(max-width:700px)").matches;
 
 let items = [], view = "cal", off = 0, editing = null, dayCur = iso(new Date());
 const params = new URLSearchParams(location.search);
 if (params.get("view") === "list") view = "list";
-if (narrow() && view === "cal") view = "day";
+if (params.get("view") === "day") view = "day";
 
 function status(it){
   const t = iso(new Date());
@@ -265,7 +244,7 @@ function status(it){
   return "wait";
 }
 const label = {cancel:"Cancelled", late:"Overdue", done:"Delivered", today:"Due today", soon:"Due soon", wait:"Due"};
-const chipHTML = it => `<button class="chip ${status(it)}" data-id="${it.id}" title="${esc(it.company)}: ${esc(it.part)}${it.job ? " · Project " + esc(it.job) : ""}${it.ref ? " (PO " + esc(it.ref) + ")" : ""}${it.origDue && it.origDue !== it.due ? " · originally " + esc(it.origDue) : ""}">${it.job ? `<span class="pj">${esc(it.job)}</span>` : ""}<b>${esc(it.company)}</b><span class="pt"> ${esc(it.part)}${it.qty > 1 ? " ×" + it.qty : ""}</span></button>`;
+const chipHTML = it => `<button class="chip ${status(it)}" data-id="${it.id}" title="${esc(it.company)}: ${esc(it.part)}${it.job ? " · Project " + esc(it.job) : ""}${it.ref ? " (PO " + esc(it.ref) + ")" : ""}">${it.job ? `<span class="pj">${esc(it.job)}</span>` : ""}<b>${esc(it.company)}</b><span class="pt"> ${esc(it.part)}${it.qty > 1 ? " ×" + it.qty : ""}</span></button>`;
 
 onSnapshot(COL, snap => {
   items = snap.docs.map(d => ({id:d.id, ...d.data()}));
@@ -288,32 +267,24 @@ function render(){
   $("dayview").style.display = view === "day" ? "flex" : "none";
   $("list").style.display = view === "list" ? "block" : "none";
   $("listTools").style.display = view === "list" ? "flex" : "none";
-  $("perf").style.display = view === "perf" ? "block" : "none";
-  $("perfTools").style.display = view === "perf" ? "flex" : "none";
   $("navSeg").style.display = view === "cal" ? "" : "none";
-  if (view !== "cal") setTicker("");
-  view === "cal" ? renderCal()
-    : view === "day" ? renderDay()
-    : view === "perf" ? renderPerf()
-    : renderList();
+  view === "cal" ? renderCal() : view === "day" ? renderDay() : renderList();
 }
 
 function setTicker(html){
   const strip = $("strip");
   strip.style.display = html ? "flex" : "none";
-  if (!html){ strip._k = ""; strip.innerHTML = ""; return; }
-  if (!strip.clientWidth) return;
+  if (!html){ strip._k = ""; return; }
   const key = html + "|" + strip.clientWidth;
   if (strip._k === key) return;
   strip._k = key;
   strip.classList.remove("run");
   strip.innerHTML = `<div class="track"><div class="seg">${html}</div></div>`;
   const w = strip.firstChild.firstChild.scrollWidth;
-  if (w > strip.clientWidth){
+  if (w > strip.clientWidth && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     strip.firstChild.innerHTML = `<div class="seg">${html}</div><div class="seg">${html}</div>`;
-    strip.style.setProperty("--dur", Math.max(14, w / 60) + "s");
+    strip.style.setProperty("--dur", (w / 80) + "s");
     strip.classList.add("run");
-    void strip.offsetWidth;
   }
 }
 
@@ -324,7 +295,7 @@ function renderCal(){
   items.forEach(i => (by[i.due] = by[i.due] || []).push(i));
   const old = items.filter(i => status(i) === "late" && i.due < startIso).sort((a,b) => a.due.localeCompare(b.due));
   const nodate = items.filter(i => !i.due && !i.delivered && !i.cancelled);
-  setTicker((old.length ? `<span class="lbl">Overdue:</span>` + old.map(chipHTML).join("") : "") +
+  setTicker((old.length ? `<span class="lbl">Overdue from earlier:</span>` + old.map(chipHTML).join("") : "") +
     (nodate.length ? `<span class="lbl" style="color:var(--amber)">No due date:</span>` + nodate.map(chipHTML).join("") : ""));
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 35; i++){
@@ -339,22 +310,22 @@ function renderCal(){
 }
 
 function renderDay(){
-  const d = parse(dayCur), today = iso(new Date());
+  const today = iso(new Date());
   const list = items.filter(i => i.due === dayCur)
     .sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
   const old = items.filter(i => status(i) === "late" && i.due < dayCur)
     .sort((a,b) => a.due.localeCompare(b.due));
 
-  $("dtitle").innerHTML = `<b>${d.toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}</b>` +
+  $("dtitle").innerHTML = `<b>${parse(dayCur).toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}</b>` +
     (dayCur === today ? `<span class="badge">Today</span>` : "");
 
   let h = "";
   if (old.length)
-    h += `<div class="dgroup"><div class="dgh">Overdue (${old.length})</div>` +
-      old.map(i => chipHTML(i) + `<div class="sub">${esc(i.part)}${i.qty > 1 ? " ×" + i.qty : ""}${i.ref ? " · PO " + esc(i.ref) : ""} · was due ${nice(i.due)}</div>`).join("") + `</div>`;
+    h += `<div class="dgh">Overdue (${old.length})</div>` +
+      old.map(i => chipHTML(i) + `<div class="dsub">${esc(i.part)}${i.qty > 1 ? " ×" + i.qty : ""}${i.ref ? " · PO " + esc(i.ref) : ""} · was due ${esc(i.due)}</div>`).join("");
   if (list.length)
-    h += `<div class="dgroup"><div class="dgh">Due this day (${list.length})</div>` + list.map(chipHTML).join("") + `</div>`;
-  if (!h) h = `<p class="empty">Nothing due. Use the arrows to move through the week, or “Add delivery” to log one.</p>`;
+    h += `<div class="dgh">Due this day (${list.length})</div>` + list.map(chipHTML).join("");
+  if (!h) h = `<p class="dempty">Nothing due. Use the arrows to move through the week, or “Add delivery” to log one.</p>`;
   $("dchips").innerHTML = h;
 }
 
@@ -380,43 +351,6 @@ function fitTV(){
   });
 }
 
-const openSup = new Set();
-const dd = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
-// Supplier performance: every delivery is judged against its ORIGINAL date (falls back to the current date if none was recorded)
-function renderPerf(){
-  const days = +$("pp").value, grace = +$("pg").value, t = iso(new Date()), cut = days ? iso(addDays(new Date(), -days)) : "";
-  const S = {}, T = {early:0, ontime:0, late:0, open:0};
-  items.forEach(i => {
-    const tg = i.origDue || i.due;
-    if (i.cancelled || !tg) return;
-    let out, v;
-    if (i.delivered && i.deliveredOn){ if (cut && i.deliveredOn < cut) return; v = dd(i.deliveredOn, tg); out = v < 0 ? "early" : v > grace ? "late" : "ontime"; }
-    else if (!i.delivered && tg < t){ if (cut && tg < cut) return; v = dd(t, tg); out = "open"; }
-    else return;
-    const s = S[i.company] = S[i.company] || {name:i.company, early:0, ontime:0, late:0, open:0, lateDays:0, worst:0, moved:0, rows:[]};
-    s[out]++; T[out]++;
-    if (out === "late") s.lateDays += v;
-    if (out === "late" || out === "open") s.worst = Math.max(s.worst, v);
-    if (i.origDue && i.origDue !== i.due) s.moved++;
-    s.rows.push({i, out, v, tg});
-  });
-  const pc = s => { const d = s.early + s.ontime + s.late; return d ? Math.round(100 * (s.early + s.ontime) / d) : null; };
-  const arr = Object.values(S).sort((a, b) => (pc(a) ?? 101) - (pc(b) ?? 101) || (b.late + b.open) - (a.late + a.open));
-  const dl = T.early + T.ontime + T.late;
-  const res = r => r.out === "early" ? `${-r.v} day${r.v === -1 ? "" : "s"} early` : r.out === "ontime" ? (r.v ? `On time (${r.v} day grace)` : "On time") : r.out === "late" ? `${r.v} day${r.v === 1 ? "" : "s"} late` : `Outstanding, ${r.v} day${r.v === 1 ? "" : "s"} overdue`;
-  let h = `<p style="color:var(--mute);padding:4px 2px;margin:0 0 6px">${dl ? Math.round(100 * (T.early + T.ontime) / dl) : 0}% of ${dl} delivered parts arrived on or before their original date: ${T.early} early, ${T.ontime} on time, ${T.late} late, plus ${T.open} still outstanding past their original date. Click a supplier to see its deliveries.</p>`;
-  if (!arr.length) { $("perf").innerHTML = h + `<p style="color:var(--mute);padding:20px">No delivered or overdue parts in this period yet.</p>`; return; }
-  h += `<table><thead><tr><th>Supplier</th><th>On-time</th><th>Delivered</th><th>Early</th><th>On time</th><th>Late</th><th>Avg days late</th><th>Worst</th><th>Dates moved</th><th>Outstanding</th></tr></thead><tbody>`;
-  arr.forEach(s => {
-    const p = pc(s), n = s.early + s.ontime + s.late;
-    h += `<tr class="sup" data-sup="${esc(s.name)}"><td>${openSup.has(s.name) ? "▾" : "▸"} ${esc(s.name)}</td><td class="pct ${p === null ? "" : p < 60 ? "r" : p < 80 ? "a" : "g"}">${p === null ? "–" : p + "%"}</td><td>${n}</td><td>${s.early}</td><td>${s.ontime}</td><td>${s.late}</td><td>${s.late ? (s.lateDays / s.late).toFixed(1) : "–"}</td><td>${s.worst ? s.worst + " d" : "–"}</td><td>${s.moved}</td><td>${s.open}</td></tr>`;
-    if (openSup.has(s.name)) s.rows.sort((a, b) => b.tg.localeCompare(a.tg)).forEach(r => {
-      h += `<tr class="sub" data-id="${r.i.id}"><td>${r.i.job ? `<span class="pj">${esc(r.i.job)}</span>` : ""}${esc(r.i.part)}</td><td colspan="3">Original ${nice(r.tg)}${r.i.due && r.i.due !== r.tg ? `, moved to ${nice(r.i.due)}` : ""}</td><td colspan="3">${r.i.deliveredOn ? "Delivered " + nice(r.i.deliveredOn) : "Not delivered"}</td><td colspan="3"><span class="tag ${r.out}">${res(r)}</span></td></tr>`;
-    });
-  });
-  $("perf").innerHTML = h + `</tbody></table>`;
-}
-
 function renderList(){
   const q = $("q").value.toLowerCase(), f = $("fs").value;
   const rows = items.filter(i => {
@@ -427,27 +361,26 @@ function renderList(){
     return !q || [i.company, i.part, i.ref, i.job, i.notes].join(" ").toLowerCase().includes(q);
   }).sort((a,b) => a.due.localeCompare(b.due));
   $("list").innerHTML = rows.length ? `<table><thead><tr><th>Due</th><th>Company</th><th>Part</th><th>Qty</th><th>Project</th><th>PO</th><th>Status</th><th>Chased</th><th></th></tr></thead><tbody>` +
-    rows.map(i => `<tr><td>${nice(i.due)}${i.origDue && i.origDue !== i.due ? `<div class="more">was ${nice(i.origDue)}</div>` : ""}</td><td>${esc(i.company)}</td><td>${esc(i.part)}<div class="more">${esc(i.notes)}</div></td><td>${i.qty||1}</td><td>${esc(i.job)}</td><td>${esc(i.ref)}</td><td><span class="tag ${status(i)}">${label[status(i)]}</span>${i.delivered && i.deliveredOn ? `<div class="more">${nice(i.deliveredOn)}</div>` : ""}</td><td>${i.chased||0}${i.lastChased ? `<div class="more">${nice(i.lastChased)}</div>` : ""}</td><td><button data-id="${i.id}" class="rowedit">Open</button></td></tr>`).join("") + `</tbody></table>`
+    rows.map(i => `<tr><td>${nice(i.due)}</td><td>${esc(i.company)}</td><td>${esc(i.part)}<div class="more">${esc(i.notes)}</div></td><td>${i.qty||1}</td><td>${esc(i.job)}</td><td>${esc(i.ref)}</td><td><span class="tag ${status(i)}">${label[status(i)]}</span>${i.delivered && i.deliveredOn ? `<div class="more">${nice(i.deliveredOn)}</div>` : ""}</td><td>${i.chased||0}${i.lastChased ? `<div class="more">${nice(i.lastChased)}</div>` : ""}</td><td><button data-id="${i.id}" class="rowedit">Open</button></td></tr>`).join("") + `</tbody></table>`
     : `<p style="color:var(--mute);padding:20px">No deliveries match. Use “Add delivery” to log one.</p>`;
 }
 
 function openDlg(it, date){
   editing = it || null;
   $("company").value = it?.company || ""; $("part").value = it?.part || "";
-  $("orig").value = it?.origDue || it?.due || date || iso(new Date()); $("due").value = it?.due || date || iso(new Date()); $("qty").value = it?.qty || 1;
+  $("due").value = it?.due || date || iso(new Date()); $("qty").value = it?.qty || 1;
   $("ref").value = it?.ref || ""; $("job").value = it?.job || ""; $("notes").value = it?.notes || "";
   $("dlv").style.display = $("chs").style.display = $("del").style.display = it ? "" : "none";
   $("dlv").textContent = it?.delivered ? "Undo delivered" : "Mark delivered";
   $("dlv").className = it?.delivered ? "" : "ok";
-  $("hist").textContent = it ? (it.moves ? `Date moved ${it.moves} time(s). ` : "") + `Chased ${it.chased||0} time(s)${it.lastChased ? ", last on " + nice(it.lastChased) : ""}${it.delivered && it.deliveredOn ? ". Delivered " + nice(it.deliveredOn) : ""}.` : "";
+  $("hist").textContent = it ? `Chased ${it.chased||0} time(s)${it.lastChased ? ", last on " + nice(it.lastChased) : ""}${it.delivered && it.deliveredOn ? ". Delivered " + nice(it.deliveredOn) : ""}.` : "";
   $("dlg").showModal();
 }
 const guard = p => p.catch(e => alert("Couldn’t save: " + e.message));
 
 $("f").addEventListener("submit", e => {
-  const data = {company:$("company").value.trim(), part:$("part").value.trim(), due:$("due").value, origDue:$("orig").value || $("due").value, qty:+$("qty").value || 1,
+  const data = {company:$("company").value.trim(), part:$("part").value.trim(), due:$("due").value, qty:+$("qty").value || 1,
     ref:$("ref").value.trim(), job:$("job").value.trim(), notes:$("notes").value.trim()};
-  if (editing && editing.due && editing.due !== data.due) data.moves = increment(1);
   guard(editing ? updateDoc(doc(db,"shipments",editing.id), data)
     : addDoc(COL, {...data, delivered:false, chased:0, createdAt:serverTimestamp()}));
 });
@@ -456,6 +389,7 @@ $("chs").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), {chas
 $("del").onclick = () => { if (confirm("Delete this delivery?")) { guard(deleteDoc(doc(db,"shipments",editing.id))); $("dlg").close(); } };
 $("cancel").onclick = () => $("dlg").close();
 $("addBtn").onclick = () => openDlg();
+$("tlBtn").onclick = () => { location.href = "projecttimeline.html"; };
 
 document.addEventListener("click", e => {
   const c = e.target.closest("[data-id]");
@@ -466,10 +400,7 @@ document.addEventListener("click", e => {
 $("viewSeg").onclick = e => { if (e.target.dataset.view) { view = e.target.dataset.view; render(); } };
 $("navSeg").onclick = e => { const n = e.target.dataset.n; if (n !== undefined) { off = n === "0" ? 0 : off + +n; render(); } };
 $("q").oninput = $("fs").onchange = renderList;
-$("pp").onchange = $("pg").onchange = renderPerf;
-$("perf").onclick = e => { const r = e.target.closest("[data-sup]"); if (!r) return; const n = r.dataset.sup; openSup.has(n) ? openSup.delete(n) : openSup.add(n); renderPerf(); };
 
-// day view navigation
 $("dprev").onclick = () => { dayCur = iso(addDays(parse(dayCur), -1)); renderDay(); };
 $("dnext").onclick = () => { dayCur = iso(addDays(parse(dayCur),  1)); renderDay(); };
 $("dtoday").onclick = () => { dayCur = iso(new Date()); renderDay(); };
@@ -485,26 +416,18 @@ $("dayview").addEventListener("touchend", e => {
 function tv(on){
   document.body.classList.toggle("tv", on);
   if (on) { view = "cal"; off = 0; render(); document.documentElement.requestFullscreen?.().catch(() => {}); }
-  else { if (document.fullscreenElement) document.exitFullscreen(); if (narrow()) view = "day"; render(); }
+  else { if (document.fullscreenElement) document.exitFullscreen(); render(); }
 }
 $("tvBtn").onclick = () => tv(true);
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") return tv(false);
-  if (view !== "day" || $("dlg").open) return;
-  if (e.key === "ArrowLeft") $("dprev").click();
-  if (e.key === "ArrowRight") $("dnext").click();
-});
+document.addEventListener("keydown", e => { if (e.key === "Escape") tv(false); });
 if (params.get("tv") === "1") { document.body.classList.add("tv"); view = "cal"; }
+
+
+
 
 setInterval(() => { $("clock").textContent = new Date().toLocaleString("en-GB", {weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}); }, 1000);
 setInterval(() => { if (!$("dlg").open) render(); }, 60000);
-let rz; addEventListener("resize", () => {
-  clearTimeout(rz);
-  rz = setTimeout(() => {
-    if (!document.body.classList.contains("tv")) view = narrow() ? "day" : "cal";
-    render();
-  }, 200);
-});
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 200); });
 document.fonts?.ready.then(render);
 render();
 </script>
