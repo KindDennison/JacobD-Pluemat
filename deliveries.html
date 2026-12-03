@@ -251,7 +251,7 @@ function setTicker(html){
   strip.classList.remove("run");
   strip.innerHTML = `<div class="track"><div class="seg">${html}</div></div>`;
   const w = strip.firstChild.firstChild.scrollWidth;
-  if (w > strip.clientWidth && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+  if (w > strip.clientWidth){
     strip.firstChild.innerHTML = `<div class="seg">${html}</div><div class="seg">${html}</div>`;
     strip.style.setProperty("--dur", (w / 80) + "s");
     strip.classList.add("run");
