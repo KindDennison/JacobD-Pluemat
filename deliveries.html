@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f151c;--panel:#17202a;--line:#263341;--text:#e6edf3;--mute:#8b9bab;--green:#1f9d55;--red:#e5484d;--amber:#e9a23b;--blue:#4c8dff;--r:6px}
+:root{--bg:#0f151c;--panel:#17202a;--line:#263341;--text:#e6edf3;--mute:#8b9bab;--green:#1f9d55;--red:#e5484d;--amber:#e9a23b;--blue:#4c8dff;--r:6px;--tap:44px}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font:16px/1.4 "Barlow Semi Condensed",system-ui,Segoe UI,Arial,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}
+body{background:var(--bg);color:var(--text);font:16px/1.4 "Barlow Semi Condensed",system-ui,Segoe UI,Arial,sans-serif;display:flex;flex-direction:column}
 header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
 h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
 .sp{flex:1}
@@ -70,24 +70,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 18px 18
 .strip.run{-webkit-mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent);mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)}
 .strip.run .track{animation:tick var(--dur,40s) linear infinite}
 .strip.run:hover .track{animation-play-state:paused}
-@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes tick{to{transform:translateX(-50%)}}
 .strip .chip{width:auto;max-width:none;white-space:nowrap;flex:none}
 .strip .lbl{color:var(--red);font-weight:700}
-
-/* single day view: phones, and optional on desktop */
-.dayview{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
-.dbar{display:flex;align-items:center;gap:8px;flex:none}
-.dbar button{min-width:44px;min-height:44px;font-size:20px;line-height:1}
-.dtitle{flex:1;text-align:center;font-size:17px;min-width:0}
-.dtitle .badge{margin-left:8px;background:var(--amber);color:#1a1200;border-radius:99px;padding:1px 8px;font-size:12px;font-weight:700;vertical-align:2px;white-space:nowrap}
-.dchips{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
-.dgroup{display:flex;flex-direction:column;gap:6px}
-.dgh{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;margin-top:2px}
-.dchips .chip{font-size:16px;padding:10px 12px;border-left-width:6px;line-height:1.3}
-.dchips .chip .pt{display:block;color:var(--mute);font-size:13px;margin-top:2px}
-.dchips .sub{font-size:13px;color:var(--mute);margin:-4px 0 4px 12px}
-.empty{color:var(--mute);padding:24px 8px;text-align:center}
-
 .tv .day{min-height:0}
 .tv .cal{overflow:hidden;grid-template-rows:minmax(0,1fr)}
 .tv .mgrid{grid-template-rows:auto repeat(var(--n),minmax(0,1fr))}
@@ -116,9 +101,6 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 th{color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--bg)}
 .tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;font-weight:600}
 .tag.late{background:var(--red)}.tag.done{background:var(--green)}.tag.soon,.tag.today{background:var(--amber);color:#1a1200}.tag.wait{background:var(--blue)}
-.tag.early{background:#2aa6a0}.tag.ontime{background:var(--green)}.tag.open{background:var(--amber);color:#1a1200}
-.sup{cursor:pointer}.sup:hover td{background:var(--panel)}.sub td{background:#111a24;font-size:14px;cursor:pointer}
-.pct{font-weight:700}.pct.g{color:#4cc27f}.pct.a{color:var(--amber)}.pct.r{color:var(--red)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:6px 8px;width:100%}
 dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(520px,94vw)}
@@ -128,34 +110,83 @@ form label{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(-
 form .full{grid-column:1/-1}
 .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .hist{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.slip{display:inline-block;background:var(--amber);color:#1a1200;border-radius:3px;padding:0 .35em;font-weight:700;font-size:.92em;margin-left:.35em;white-space:nowrap}
 
-@media(pointer:coarse){
-  button{padding:9px 12px;min-height:40px}
-  .chip{padding:8px 10px}
-  input,select,textarea{min-height:40px;font-size:16px}
-}
-@media(max-width:700px){
-  header,main{padding-left:12px;padding-right:12px}
-  header{gap:8px 10px;padding-top:8px;padding-bottom:8px}
-  h1{font-size:18px}
-  .stats{font-size:13px;gap:10px}
-  .stats b{font-size:16px}
-  .seg button{padding:8px 10px}
-  #clock{font-size:20px}
-  .legend{gap:8px;font-size:12px}
-  .legend .hide{display:none}
-  .tools input,.tools select{max-width:none!important;width:100%}
-  th,td{padding:6px 6px;font-size:14px}
-  /* list view: drop the columns that don't earn their space on a phone */
-  #list table th:nth-child(5),#list table td:nth-child(5),
-  #list table th:nth-child(8),#list table td:nth-child(8){display:none}
-  #perf table th:nth-child(4),#perf table td:nth-child(4),
-  #perf table th:nth-child(5),#perf table td:nth-child(5),
-  #perf table th:nth-child(9),#perf table td:nth-child(9){display:none}
+/* ---------- Supplier reliability tab ---------- */
+.rep-wrap{overflow:auto;flex:1;min-height:0}
+.rep-sum{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.rep-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 16px;min-width:140px}
+.rep-card span{display:block;color:var(--mute);font-size:13px}
+.rep-card b{font-size:24px}
+.band{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:700}
+.band.good{background:var(--green);color:#fff}
+.band.watch{background:var(--amber);color:#1a1200}
+.band.bad{background:var(--red);color:#fff}
+.band.new{background:#3b4d63;color:var(--text)}
+.spark{display:inline-flex;gap:2px;vertical-align:middle}
+.spark i{width:9px;height:16px;border-radius:2px;background:var(--green);display:block}
+.spark i.l{background:var(--red)}
+.spark i.n{background:#3b4d63}
+.spark i.c{background:#6b7785}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.co-row{cursor:pointer}
+tr.co-row:hover td{background:#1c2733}
+
+/* ---------- Mobile day view ---------- */
+.daynav{display:none;align-items:center;gap:8px;flex-wrap:nowrap}
+.daynav button{min-width:var(--tap);min-height:var(--tap);font-size:20px;display:flex;align-items:center;justify-content:center;padding:0}
+.daynav .dt{flex:1;text-align:center;font-weight:700;font-size:17px;line-height:1.2;min-width:0}
+.daynav .dt small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.mobile-list{display:none;flex:1;overflow:auto;flex-direction:column;gap:8px}
+.mob-day-h{display:flex;align-items:baseline;gap:8px;padding:2px 2px 6px;font-size:15px;color:var(--mute);font-weight:600}
+.mob-day-h b{color:var(--text);font-size:16px}
+.mob-item{display:block;width:100%;text-align:left;background:#16212d;border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:var(--r);padding:12px 14px;cursor:pointer;min-height:var(--tap)}
+.mob-item.late{border-left-color:var(--red);background:#2a1618}
+.mob-item.soon,.mob-item.today{border-left-color:var(--amber);background:#241f10}
+.mob-item.done{border-left-color:var(--green);background:#12241a;opacity:.75}
+.mob-item.cancel{border-left-color:#6b7785;opacity:.6;text-decoration:line-through}
+.mob-item .r1{display:flex;gap:8px;align-items:baseline;font-size:17px;font-weight:600}
+.mob-item .r1 .qty{margin-left:auto;font-weight:400;color:var(--mute);font-size:14px;white-space:nowrap}
+.mob-item .r2{color:var(--mute);font-size:14px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mob-item .r3{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}
+.mob-item .r3 .tag{font-size:11px;padding:1px 7px}
+.mob-empty{color:var(--mute);padding:36px 12px;text-align:center}
+.mob-week{display:flex;gap:6px;overflow-x:auto;padding:2px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.mob-week::-webkit-scrollbar{display:none}
+.mob-week button{flex:0 0 auto;min-width:46px;min-height:var(--tap);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 6px;font-size:12px;line-height:1.1}
+.mob-week button small{font-size:10px;color:var(--mute)}
+.mob-week button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.mob-week button.on small{color:#dbe7ff}
+.mob-week button.today:not(.on){border-color:var(--amber)}
+.mob-week button .dot{width:5px;height:5px;border-radius:50%;background:var(--amber);margin-top:2px}
+.mob-week button.on .dot{background:#fff}
+
+@media(max-width:760px){
+  header{padding:10px 12px;gap:8px}
+  h1{font-size:17px;flex:1 1 100%}
+  .stats{font-size:13px;gap:12px;order:3;flex:1 1 100%}
+  .stats b{font-size:17px}
+  header .ctl{order:4;flex:1 1 100%;justify-content:flex-start;gap:6px}
+  header .ctl>button{flex:0 0 auto;min-height:var(--tap)}
+  #addBtn{order:2;min-height:var(--tap)}
+  .seg button{min-height:var(--tap);padding:6px 14px}
+  main{padding:8px 10px 10px;gap:8px}
+  .legend{display:none}
+  .strip{padding:2px 0}
+  .strip .chip{font-size:13px}
+  .daynav{display:flex}
+  .mobile-list{display:flex}
+  .cal,.list{display:none!important}
+  #listTools{display:none!important}
+  .rep-wrap{padding-bottom:8px}
+  table{font-size:14px}
+  th,td{padding:7px 6px}
+  dialog{width:100vw;max-width:100vw;height:100%;max-height:100%;border-radius:0;padding:14px;margin:0}
   form{grid-template-columns:1fr}
+  .acts{position:sticky;bottom:0;background:var(--panel);padding-top:8px}
+  .acts button{flex:1 1 44%;min-height:var(--tap)}
 }
 @media(prefers-reduced-motion:no-preference){.chip.late{animation:pulse 2.4s ease-in-out infinite}}
-@media(prefers-reduced-motion:reduce){.strip.run .track{animation:none}}
 @keyframes pulse{50%{filter:brightness(1.25)}}
 </style>
 </head>
@@ -166,8 +197,9 @@ form .full{grid-column:1/-1}
   <span class="sp"></span>
   <span id="clock"></span>
   <div class="ctl tools">
-    <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="day">Day</button><button data-view="list">List</button><button data-view="perf">Suppliers</button></div>
+    <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="list">List</button><button data-view="rep">Suppliers</button></div>
     <div class="seg" id="navSeg"><button data-n="-1" aria-label="Previous week">‹</button><button data-n="0">This week</button><button data-n="1" aria-label="Next week">›</button></div>
+    <button type="button" id="tlBtn">Project timeline</button>
     <button id="tvBtn">TV mode</button>
   </div>
   <button class="pri" id="addBtn">Add delivery</button>
@@ -186,22 +218,19 @@ form .full{grid-column:1/-1}
     <input id="q" placeholder="Search company, part, reference" style="max-width:300px">
     <select id="fs" style="max-width:180px"><option value="open">Open</option><option value="late">Overdue</option><option value="done">Delivered</option><option value="all">All</option></select>
   </div>
-  <div class="tools" id="perfTools" style="display:none">
-    <select id="pp" style="max-width:190px"><option value="90">Last 3 months</option><option value="180" selected>Last 6 months</option><option value="365">Last 12 months</option><option value="0">All time</option></select>
-    <select id="pg" style="max-width:260px"><option value="0">On time = delivered by the date</option><option value="1">Allow 1 day grace</option><option value="2">Allow 2 days grace</option><option value="3">Allow 3 days grace</option></select>
+
+  <div class="daynav" id="dayNav">
+    <button type="button" data-d="-1" aria-label="Previous day">‹</button>
+    <div class="dt" id="dayTitle"></div>
+    <button type="button" data-d="1" aria-label="Next day">›</button>
+    <button type="button" id="dayToday" aria-label="Jump to today" title="Today">◎</button>
   </div>
+  <div class="mob-week" id="mobWeek"></div>
+  <div class="mobile-list" id="mobList"></div>
+
   <div class="cal" id="cal"></div>
-  <div class="dayview" id="dayview" style="display:none">
-    <div class="dbar">
-      <button id="dprev" aria-label="Previous day">‹</button>
-      <div class="dtitle" id="dtitle"></div>
-      <button id="dtoday">Today</button>
-      <button id="dnext" aria-label="Next day">›</button>
-    </div>
-    <div class="dchips" id="dchips"></div>
-  </div>
   <div class="list" id="list" style="display:none"></div>
-  <div class="list" id="perf" style="display:none"></div>
+  <div class="rep-wrap" id="rep" style="display:none"></div>
 </main>
 
 <dialog id="dlg">
@@ -209,17 +238,19 @@ form .full{grid-column:1/-1}
     <label class="full">Company / supplier<input id="company" list="cos" required autocomplete="off"></label>
     <datalist id="cos"></datalist>
     <label class="full">Part / description<input id="part" required></label>
-    <label>Original delivery date<input id="orig" type="date"></label>
-    <label>Updated delivery date<input id="due" type="date" required></label>
+    <label>Original delivery date<input id="due" type="date" required></label>
+    <label>Updated delivery date<input id="revised" type="date"></label>
     <label>Quantity<input id="qty" type="number" min="1" value="1"></label>
     <label>PO / reference<input id="ref"></label>
     <label>Project number<input id="job"></label>
+    <label>Supplier promise note<input id="promise" placeholder="e.g. quoted 2 weeks on 12 Nov"></label>
     <label class="full">Notes<textarea id="notes" rows="2"></textarea></label>
     <div class="hist" id="hist"></div>
     <div class="acts">
       <button type="submit" class="pri" id="save">Save</button>
       <button type="button" class="ok" id="dlv">Mark delivered</button>
       <button type="button" id="chs">Log chase</button>
+      <button type="button" id="push">Push date</button>
       <button type="button" class="bad" id="del">Delete</button>
       <button type="button" id="cancel">Close</button>
     </div>
@@ -247,25 +278,51 @@ const iso = d => d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") 
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
 const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
 const nice = s => s ? parse(s).toLocaleDateString("en-GB", {weekday:"short", day:"numeric", month:"short", year:"numeric"}) : "No date";
-const narrow = () => matchMedia("(max-width:700px)").matches;
+const daysBetween = (a,b) => Math.round((parse(b) - parse(a)) / 86400000);
 
-let items = [], view = "cal", off = 0, editing = null, dayCur = iso(new Date());
+let items = [], view = "cal", off = 0, editing = null, mobDate = null;
 const params = new URLSearchParams(location.search);
 if (params.get("view") === "list") view = "list";
-if (narrow() && view === "cal") view = "day";
+if (params.get("view") === "rep") view = "rep";
+mobDate = params.get("date") || iso(new Date());
+
+const isMobile = () => matchMedia("(max-width:760px)").matches;
+
+/* The date a delivery is actually expected: revised date wins, original is the baseline. */
+const eff = it => it.revised || it.due;
 
 function status(it){
   const t = iso(new Date());
   if (it.cancelled) return "cancel";
   if (it.delivered) return "done";
-  if (!it.due) return "wait";
-  if (it.due < t) return "late";
-  if (it.due === t) return "today";
-  if (it.due <= iso(addDays(new Date(), 3))) return "soon";
+  const d = eff(it);
+  if (!d) return "wait";
+  if (d < t) return "late";
+  if (d === t) return "today";
+  if (d <= iso(addDays(new Date(), 3))) return "soon";
   return "wait";
 }
 const label = {cancel:"Cancelled", late:"Overdue", done:"Delivered", today:"Due today", soon:"Due soon", wait:"Due"};
-const chipHTML = it => `<button class="chip ${status(it)}" data-id="${it.id}" title="${esc(it.company)}: ${esc(it.part)}${it.job ? " · Project " + esc(it.job) : ""}${it.ref ? " (PO " + esc(it.ref) + ")" : ""}${it.origDue && it.origDue !== it.due ? " · originally " + esc(it.origDue) : ""}">${it.job ? `<span class="pj">${esc(it.job)}</span>` : ""}<b>${esc(it.company)}</b><span class="pt"> ${esc(it.part)}${it.qty > 1 ? " ×" + it.qty : ""}</span></button>`;
+
+/* How many days late: measured against the current expected date if still open,
+   or against the date it actually landed if delivered. */
+function slip(it){
+  if (!it.due) return 0;
+  const against = it.delivered ? (it.deliveredOn || eff(it)) : (it.delivered ? eff(it) : (eff(it) < iso(new Date()) ? iso(new Date()) : null));
+  if (it.delivered) return Math.max(0, daysBetween(it.due, it.deliveredOn || eff(it)));
+  if (it.cancelled) return 0;
+  const today = iso(new Date());
+  return eff(it) < today ? daysBetween(it.due, today) : 0;
+}
+const slipped = it => !!(it.revised && it.due && it.revised > it.due);
+
+const slipTag = it => {
+  if (!slipped(it)) return "";
+  const n = daysBetween(it.due, it.revised);
+  return `<span class="slip" title="Original ${esc(nice(it.due))}, now ${esc(nice(it.revised))}">+${n}d</span>`;
+};
+
+const chipHTML = it => `<button class="chip ${status(it)}" data-id="${it.id}" title="${esc(it.company)}: ${esc(it.part)}${it.job ? " · Project " + esc(it.job) : ""}${it.ref ? " (PO " + esc(it.ref) + ")" : ""}${slipped(it) ? " · Original " + esc(nice(it.due)) : ""}">${it.job ? `<span class="pj">${esc(it.job)}</span>` : ""}<b>${esc(it.company)}</b><span class="pt"> ${esc(it.part)}${it.qty > 1 ? " ×" + it.qty : ""}</span>${slipTag(it)}</button>`;
 
 onSnapshot(COL, snap => {
   items = snap.docs.map(d => ({id:d.id, ...d.data()}));
@@ -280,56 +337,60 @@ onSnapshot(COL, snap => {
 function render(){
   const late = items.filter(i => status(i) === "late").length;
   const wk = iso(addDays(new Date(), 7)), t = iso(new Date());
-  const week = items.filter(i => !i.delivered && !i.cancelled && i.due >= t && i.due <= wk).length;
+  const week = items.filter(i => !i.delivered && !i.cancelled && eff(i) >= t && eff(i) <= wk).length;
   const done = items.filter(i => i.delivered && i.deliveredOn === t).length;
   $("stats").innerHTML = `<span class="late"><b>${late}</b>overdue</span><span><b>${week}</b>due in 7 days</span><span><b>${done}</b>delivered today</span>`;
   $("viewSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
-  $("cal").style.display = view === "cal" ? "grid" : "none";
-  $("dayview").style.display = view === "day" ? "flex" : "none";
-  $("list").style.display = view === "list" ? "block" : "none";
-  $("listTools").style.display = view === "list" ? "flex" : "none";
-  $("perf").style.display = view === "perf" ? "block" : "none";
-  $("perfTools").style.display = view === "perf" ? "flex" : "none";
-  $("navSeg").style.display = view === "cal" ? "" : "none";
-  if (view !== "cal") setTicker("");
-  view === "cal" ? renderCal()
-    : view === "day" ? renderDay()
-    : view === "perf" ? renderPerf()
-    : renderList();
+
+  const mob = isMobile();
+  $("cal").style.display = !mob && view === "cal" ? "grid" : "none";
+  $("list").style.display = !mob && view === "list" ? "block" : "none";
+  $("rep").style.display = view === "rep" ? "block" : "none";
+  $("listTools").style.display = !mob && view === "list" ? "flex" : "none";
+  $("navSeg").style.display = !mob && view === "cal" ? "" : "none";
+  $("dayNav").style.display = mob ? "flex" : "none";
+  $("mobWeek").style.display = mob ? "flex" : "none";
+  $("mobList").style.display = mob ? "flex" : "none";
+  if (!mob){ $("mobList").innerHTML = ""; $("mobWeek").innerHTML = ""; }
+
+  if (view === "rep") renderRep();
+  else if (mob) renderMob();
+  else if (view === "cal") renderCal();
+  else renderList();
+  if (mob) setTicker("");
 }
 
 function setTicker(html){
   const strip = $("strip");
   strip.style.display = html ? "flex" : "none";
   if (!html){ strip._k = ""; strip.innerHTML = ""; return; }
-  if (!strip.clientWidth) return;
   const key = html + "|" + strip.clientWidth;
   if (strip._k === key) return;
   strip._k = key;
   strip.classList.remove("run");
   strip.innerHTML = `<div class="track"><div class="seg">${html}</div></div>`;
   const w = strip.firstChild.firstChild.scrollWidth;
-  if (w > strip.clientWidth){
+  if (w > strip.clientWidth && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     strip.firstChild.innerHTML = `<div class="seg">${html}</div><div class="seg">${html}</div>`;
-    strip.style.setProperty("--dur", Math.max(14, w / 60) + "s");
+    strip.style.setProperty("--dur", (w / 80) + "s");
     strip.classList.add("run");
-    void strip.offsetWidth;
   }
 }
 
+/* ---------------- Calendar (desktop) ---------------- */
 function renderCal(){
   const now = new Date(), today = iso(now), idx = d => (d.getDay() + 6) % 7;
   const start = addDays(now, -idx(now) - 7 + off * 7), end = addDays(start, 34), startIso = iso(start);
   const by = {};
-  items.forEach(i => (by[i.due] = by[i.due] || []).push(i));
-  const old = items.filter(i => status(i) === "late" && i.due < startIso).sort((a,b) => a.due.localeCompare(b.due));
-  const nodate = items.filter(i => !i.due && !i.delivered && !i.cancelled);
-  setTicker((old.length ? `<span class="lbl">Overdue:</span>` + old.map(chipHTML).join("") : "") +
+  items.forEach(i => { const d = eff(i); if (d) (by[d] = by[d] || []).push(i); });
+  const old = items.filter(i => status(i) === "late" && eff(i) < startIso).sort((a,b) => eff(a).localeCompare(eff(b)));
+  const nodate = items.filter(i => !it_dated(i) && !i.delivered && !i.cancelled);
+  setTicker((old.length ? `<span class="lbl">Overdue from earlier:</span>` + old.map(chipHTML).join("") : "") +
     (nodate.length ? `<span class="lbl" style="color:var(--amber)">No due date:</span>` + nodate.map(chipHTML).join("") : ""));
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 35; i++){
     const d = addDays(start, i), key = iso(d);
-    const list = (by[key] || []).sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
+    const list = (by[key] || []).slice().sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
     const mo = i === 0 || d.getDate() === 1 ? `<em>${d.toLocaleDateString("en-GB", {month:"short"})}</em>` : "";
     h += `<div class="day mc${d.getMonth() % 2}${d.getDay()%6===0?" we":""}${key<today?" past":""}${key===today?" today":""}" data-date="${key}"><div class="dn"><span class="wd">${d.toLocaleDateString("en-GB",{weekday:"short"})}</span><b>${d.getDate()}</b>${mo}</div><div class="ch">` + list.map(chipHTML).join("") + `</div></div>`;
   }
@@ -337,28 +398,247 @@ function renderCal(){
   $("cal").innerHTML = `<section class="mon mc0"><div class="mh">${f(start)} – ${f(end, true)}</div><div class="mgrid" style="--n:5">${h}</div></section>`;
   fitTV();
 }
+const it_dated = it => !!(eff(it));
 
-function renderDay(){
-  const d = parse(dayCur), today = iso(new Date());
-  const list = items.filter(i => i.due === dayCur)
-    .sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
-  const old = items.filter(i => status(i) === "late" && i.due < dayCur)
-    .sort((a,b) => a.due.localeCompare(b.due));
+/* ---------------- Mobile day view ---------------- */
+function renderMob(){
+  const today = iso(new Date());
+  const by = {};
+  items.forEach(i => { const d = eff(i); if (d) (by[d] = by[d] || []).push(i); });
 
-  $("dtitle").innerHTML = `<b>${d.toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"})}</b>` +
-    (dayCur === today ? `<span class="badge">Today</span>` : "");
+  const d = parse(mobDate);
+  $("dayTitle").innerHTML = `${esc(d.toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"}))}<small>${mobDate === today ? "Today" : d.getFullYear()}</small>`;
 
-  let h = "";
-  if (old.length)
-    h += `<div class="dgroup"><div class="dgh">Overdue (${old.length})</div>` +
-      old.map(i => chipHTML(i) + `<div class="sub">${esc(i.part)}${i.qty > 1 ? " ×" + i.qty : ""}${i.ref ? " · PO " + esc(i.ref) : ""} · was due ${nice(i.due)}</div>`).join("") + `</div>`;
-  if (list.length)
-    h += `<div class="dgroup"><div class="dgh">Due this day (${list.length})</div>` + list.map(chipHTML).join("") + `</div>`;
-  if (!h) h = `<p class="empty">Nothing due. Use the arrows to move through the week, or “Add delivery” to log one.</p>`;
-  $("dchips").innerHTML = h;
+  /* week strip centred on the selected date */
+  const idx = (d.getDay() + 6) % 7;
+  const start = addDays(d, -idx);
+  let wk = "";
+  for (let i = 0; i < 7; i++){
+    const x = addDays(start, i), k = iso(x), n = (by[k] || []).filter(v => !v.delivered && !v.cancelled).length;
+    wk += `<button type="button" data-jump="${k}" class="${k === mobDate ? "on" : ""}${k === today ? " today" : ""}">${x.toLocaleDateString("en-GB",{weekday:"short"})}<b>${x.getDate()}</b><small>${n ? n + " due" : " "}</small>${n ? `<span class="dot"></span>` : ""}</button>`;
+  }
+  $("mobWeek").innerHTML = wk;
+
+  const list = (by[mobDate] || []).slice().sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
+  let h = `<div class="mob-day-h"><b>${list.length}</b>${list.length === 1 ? "delivery" : "deliveries"} on ${esc(parse(mobDate).toLocaleDateString("en-GB",{day:"numeric", month:"short"}))}</div>`;
+  if (!list.length){
+    h += `<div class="mob-empty">Nothing due this day.<br><span style="font-size:14px">Tap a date above, swipe left or right, or use “Add delivery”.</span></div>`;
+  } else {
+    h += list.map(i => {
+      const s = status(i);
+      const meta = [i.job ? `Project ${esc(i.job)}` : "", i.ref ? `PO ${esc(i.ref)}` : "", i.chased ? `chased ${i.chased}×` : "", slipped(i) ? `orig. ${esc(parse(i.due).toLocaleDateString("en-GB",{day:"numeric",month:"short"}))}` : ""].filter(Boolean);
+      return `<button class="mob-item ${s}" data-id="${i.id}">
+        <div class="r1"><span>${esc(i.company)}</span><span class="qty">${i.qty > 1 ? "×" + i.qty : ""}</span></div>
+        <div class="r2">${esc(i.part)}</div>
+        <div class="r3"><span class="tag ${s}">${label[s]}</span>${slipped(i) ? `<span class="slip">+${daysBetween(i.due, i.revised)}d</span>` : ""}${meta.map(m => `<span>${m}</span>`).join("")}</div>
+      </button>`;
+    }).join("");
+  }
+  $("mobList").innerHTML = h;
+
+  /* overdue and undated, reachable from the day view */
+  const lateOther = items.filter(i => status(i) === "late" && eff(i) !== mobDate).sort((a,b) => eff(a).localeCompare(eff(b)));
+  const nodate = items.filter(i => !it_dated(i) && !i.delivered && !i.cancelled);
+  setTicker((lateOther.length ? `<span class="lbl">Overdue:</span>` + lateOther.map(chipHTML).join("") : "") +
+    (nodate.length ? `<span class="lbl" style="color:var(--amber)">No date:</span>` + nodate.map(chipHTML).join("") : ""));
 }
 
-// TV only: shrink or drop chips until every day fits its cell, so no text is cut off mid-line.
+function moveDay(n){
+  mobDate = iso(addDays(parse(mobDate), n));
+  render();
+}
+
+/* ---------------- List ---------------- */
+function renderList(){
+  const q = $("q").value.toLowerCase(), f = $("fs").value;
+  const rows = items.filter(i => {
+    const s = status(i);
+    if (f === "open" && (i.delivered || i.cancelled)) return false;
+    if (f === "late" && s !== "late") return false;
+    if (f === "done" && !i.delivered) return false;
+    return !q || [i.company, i.part, i.ref, i.job, i.notes, i.promise].join(" ").toLowerCase().includes(q);
+  }).sort((a,b) => (eff(a) || "9999").localeCompare(eff(b) || "9999"));
+  $("list").innerHTML = rows.length ? `<table><thead><tr><th>Original</th><th>Updated</th><th>Company</th><th>Part</th><th>Qty</th><th>Project</th><th>PO</th><th>Status</th><th>Chased</th><th></th></tr></thead><tbody>` +
+    rows.map(i => `<tr><td>${nice(i.due)}</td><td>${i.revised ? `<b>${nice(i.revised)}</b>${slipped(i) ? `<div class="more">+${daysBetween(i.due, i.revised)} days</div>` : ""}` : `<span style="color:var(--mute)">no change</span>`}</td><td>${esc(i.company)}</td><td>${esc(i.part)}<div class="more">${esc(i.notes)}</div></td><td>${i.qty||1}</td><td>${esc(i.job)}</td><td>${esc(i.ref)}</td><td><span class="tag ${status(i)}">${label[status(i)]}</span>${i.delivered && i.deliveredOn ? `<div class="more">${nice(i.deliveredOn)}</div>` : ""}</td><td>${i.chased||0}${i.lastChased ? `<div class="more">${nice(i.lastChased)}</div>` : ""}</td><td><button data-id="${i.id}" class="rowedit">Open</button></td></tr>`).join("") + `</tbody></table>`
+    : `<p style="color:var(--mute);padding:20px">No deliveries match. Use “Add delivery” to log one.</p>`;
+}
+
+/* ---------------- Supplier reliability ---------------- */
+function supplierStats(){
+  const map = new Map();
+  items.forEach(i => {
+    const k = (i.company || "Unknown").trim();
+    if (!map.has(k)) map.set(k, {name:k, total:0, open:0, lateOpen:0, done:0, doneLate:0, doneOnTime:0, slipTotal:0, slipN:0, chased:0, worst:0, hist:[]});
+    const s = map.get(k);
+    s.total++;
+    s.chased += i.chased || 0;
+    const st = status(i);
+    if (i.cancelled){ s.hist.push("c"); return; }
+    if (i.delivered){
+      s.done++;
+      const late = i.deliveredOn && i.due ? daysBetween(i.due, i.deliveredOn) : 0;
+      if (late > 0){ s.doneLate++; s.slipTotal += late; s.slipN++; s.worst = Math.max(s.worst, late); s.hist.push("l"); }
+      else { s.doneOnTime++; s.hist.push("o"); }
+    } else {
+      s.open++;
+      if (st === "late"){ s.lateOpen++; s.hist.push("l"); const n = daysBetween(i.due, iso(new Date())); s.slipTotal += Math.max(0,n); s.slipN += n > 0 ? 1 : 0; s.worst = Math.max(s.worst, n); }
+      else s.hist.push("o");
+    }
+  });
+  return [...map.values()].map(s => {
+    const judged = s.doneLate + s.doneOnTime;
+    const rate = judged ? Math.round((s.doneOnTime / judged) * 100) : null;
+    const avg = s.slipN ? (s.slipTotal / s.slipN) : 0;
+    let band = "new", why = "No completed deliveries yet";
+    if (s.done >= 1 && rate !== null){
+      if (rate >= 90 && avg < 2){ band = "good"; why = "Reliable"; }
+      else if (rate >= 70) { band = "watch"; why = "Watch"; }
+      else { band = "bad"; why = "Consistently late"; }
+    }
+    if (s.lateOpen >= 2) { band = band === "good" ? "watch" : "bad"; why = "Open items overdue"; }
+    const score = (rate === null ? 50 : rate) - avg * 4 - s.lateOpen * 6;
+    return {...s, rate, avg, band, why, score};
+  }).sort((a,b) => a.score - b.score || a.name.localeCompare(b.name));
+}
+
+function renderRep(){
+  const rows = supplierStats();
+  const badCount = rows.filter(r => r.band === "bad").length;
+  const watchCount = rows.filter(r => r.band === "watch").length;
+  const closed = rows.reduce((a,r) => a + r.doneLate + r.doneOnTime, 0);
+  const onTime = rows.reduce((a,r) => a + r.doneOnTime, 0);
+  const overall = closed ? Math.round((onTime / closed) * 100) : null;
+  const worst = rows.filter(r => r.band === "bad").slice(0, 3);
+
+  $("rep").innerHTML = `
+    <div class="rep-sum">
+      <div class="rep-card"><span>Suppliers tracked</span><b>${rows.length}</b></div>
+      <div class="rep-card"><span>On-time rate (all)</span><b style="color:${overall === null ? "var(--mute)" : overall >= 90 ? "var(--green)" : overall >= 70 ? "var(--amber)" : "var(--red)"}">${overall === null ? "n/a" : overall + "%"}</b></div>
+      <div class="rep-card"><span>Keep an eye on</span><b style="color:var(--red)">${badCount}</b></div>
+      <div class="rep-card"><span>Watch</span><b style="color:var(--amber)">${watchCount}</b></div>
+    </div>
+    ${worst.length ? `<p style="color:var(--mute);font-size:14px;margin:0 0 10px">Needs attention: <b style="color:var(--red)">${worst.map(w => esc(w.name)).join(", ")}</b>. Worst first below.</p>` : `<p style="color:var(--mute);font-size:14px;margin:0 0 10px">Nothing overdue or chronically late. Sorted worst first.</p>`}
+    ${rows.length ? `<table>
+      <thead><tr><th>Supplier</th><th>Band</th><th class="num">On time</th><th class="num">Late</th><th class="num">Avg slip</th><th class="num">Worst</th><th class="num">Open</th><th class="num">Overdue now</th><th class="num">Chases</th><th>Recent</th></tr></thead>
+      <tbody>${rows.map(r => `<tr class="co-row" data-co="${esc(r.name)}">
+        <td><b>${esc(r.name)}</b>${r.why && r.band !== "good" ? `<div class="more">${esc(r.why)}</div>` : ""}</td>
+        <td><span class="band ${r.band}">${r.band === "good" ? "Reliable" : r.band === "watch" ? "Watch" : r.band === "bad" ? "Keep an eye on" : "New"}</span></td>
+        <td class="num">${r.done ? `${r.doneOnTime}/${r.done}` : "–"}${r.rate !== null ? `<div class="more">${r.rate}%</div>` : ""}</td>
+        <td class="num" style="color:${r.doneLate ? "var(--red)" : "inherit"}">${r.doneLate || 0}</td>
+        <td class="num">${r.slipN ? r.avg.toFixed(1) + "d" : "–"}</td>
+        <td class="num">${r.worst ? r.worst + "d" : "–"}</td>
+        <td class="num">${r.open}</td>
+        <td class="num" style="color:${r.lateOpen ? "var(--red)" : "inherit"};font-weight:${r.lateOpen ? 700 : 400}">${r.lateOpen}</td>
+        <td class="num">${r.chased}</td>
+        <td><span class="spark">${r.hist.slice(-12).map(c => `<i class="${c === "c" ? "c" : c === "l" ? "l" : ""}"></i>`).join("")}</span></td>
+      </tr>`).join("")}</tbody></table>
+      <p style="color:var(--mute);font-size:13px;padding:10px 4px 0">On time counts delivered items only. Average slip is days late, over delivered and currently overdue items. Recent bars: green on time, red late, grey cancelled. Click a row to see that supplier’s deliveries in the list.</p>`
+      : `<p style="color:var(--mute);padding:20px">No suppliers yet.</p>`}`;
+}
+
+/* ---------------- Dialog ---------------- */
+function openDlg(it, date){
+  editing = it || null;
+  $("company").value = it?.company || ""; $("part").value = it?.part || "";
+  $("due").value = it?.due || date || iso(new Date()); $("revised").value = it?.revised || "";
+  $("qty").value = it?.qty || 1;
+  $("ref").value = it?.ref || ""; $("job").value = it?.job || ""; $("notes").value = it?.notes || "";
+  $("promise").value = it?.promise || "";
+  $("dlv").style.display = $("chs").style.display = $("del").style.display = $("push").style.display = it ? "" : "none";
+  $("dlv").textContent = it?.delivered ? "Undo delivered" : "Mark delivered";
+  $("dlv").className = it?.delivered ? "" : "ok";
+  const bits = [];
+  if (it){
+    bits.push(`Chased ${it.chased||0} time(s)${it.lastChased ? ", last on " + nice(it.lastChased) : ""}`);
+    if (it.delivered && it.deliveredOn) bits.push(`Delivered ${nice(it.deliveredOn)}`);
+    if (slipped(it)) bits.push(`Moved ${daysBetween(it.due, it.revised)} day(s) from ${nice(it.due)}`);
+    if (it.promise) bits.push(`Supplier said: ${it.promise}`);
+  }
+  $("hist").textContent = bits.length ? bits.join(". ") + "." : "";
+  $("dlg").showModal();
+  if (isMobile()) setTimeout(() => $("company").focus({preventScroll:true}), 60);
+}
+const guard = p => p.catch(e => alert("Couldn’t save: " + e.message));
+
+$("f").addEventListener("submit", e => {
+  const due = $("due").value, revised = $("revised").value;
+  if (revised && due && revised < due){ if (!confirm("The updated date is earlier than the original. Save anyway?")) return; }
+  const data = {company:$("company").value.trim(), part:$("part").value.trim(), due,
+    revised: revised || null, qty:+$("qty").value || 1,
+    ref:$("ref").value.trim(), job:$("job").value.trim(), notes:$("notes").value.trim(),
+    promise:$("promise").value.trim()};
+  if (editing && revised && editing.due && revised !== editing.due && revised > editing.due && !editing.revised){
+    data.firstSlippedOn = iso(new Date());
+  }
+  guard(editing ? updateDoc(doc(db,"shipments",editing.id), data)
+    : addDoc(COL, {...data, delivered:false, chased:0, createdAt:serverTimestamp()}));
+});
+$("dlv").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), editing.delivered ? {delivered:false, deliveredOn:null} : {delivered:true, deliveredOn:iso(new Date())})); $("dlg").close(); };
+$("chs").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), {chased:increment(1), lastChased:iso(new Date())})); $("dlg").close(); };
+$("push").onclick = () => {
+  const cur = editing.revised || editing.due;
+  const input = prompt("New promised date (YYYY-MM-DD)", iso(addDays(parse(cur), 7)));
+  if (!input) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input) || isNaN(parse(input))){ alert("Use YYYY-MM-DD."); return; }
+  guard(updateDoc(doc(db,"shipments",editing.id), {revised:input, chased:increment(1), lastChased:iso(new Date())}));
+  $("dlg").close();
+};
+$("del").onclick = () => { if (confirm("Delete this delivery?")) { guard(deleteDoc(doc(db,"shipments",editing.id))); $("dlg").close(); } };
+$("cancel").onclick = () => $("dlg").close();
+$("addBtn").onclick = () => openDlg(null, isMobile() ? mobDate : undefined);
+$("tlBtn").onclick = () => { location.href = "projecttimeline.html"; };
+
+document.addEventListener("click", e => {
+  const row = e.target.closest(".co-row");
+  if (row){
+    view = "list"; $("q").value = row.dataset.co; $("fs").value = "all"; render();
+    return;
+  }
+  const j = e.target.closest("[data-jump]");
+  if (j){ mobDate = j.dataset.jump; render(); return; }
+  const c = e.target.closest("[data-id]");
+  if (c) return openDlg(items.find(i => i.id === c.dataset.id));
+  const d = e.target.closest(".day");
+  if (d && !document.body.classList.contains("tv") && !isMobile()) openDlg(null, d.dataset.date);
+});
+$("dayNav").onclick = e => {
+  const b = e.target.closest("[data-d]");
+  if (b){ moveDay(+b.dataset.d); return; }
+  if (e.target.closest("#dayToday")){ mobDate = iso(new Date()); render(); }
+};
+$("viewSeg").onclick = e => { if (e.target.dataset.view) { view = e.target.dataset.view; render(); } };
+$("navSeg").onclick = e => { const n = e.target.dataset.n; if (n !== undefined) { off = n === "0" ? 0 : off + +n; render(); } };
+$("q").oninput = $("fs").onchange = renderList;
+
+/* Swipe left/right on the mobile list to change day */
+let sx = null, sy = null;
+const ml = $("mobList");
+ml.addEventListener("touchstart", e => { if (e.touches.length === 1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, {passive:true});
+ml.addEventListener("touchend", e => {
+  if (sx === null) return;
+  const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+  sx = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) moveDay(dx < 0 ? 1 : -1);
+}, {passive:true});
+ml.addEventListener("touchmove", e => { if (sx !== null && Math.abs(e.touches[0].clientX - sx) > 12){ /* let browser scroll */ } }, {passive:true});
+
+function tv(on){
+  document.body.classList.toggle("tv", on);
+  if (on) { view = "cal"; off = 0; render(); document.documentElement.requestFullscreen?.().catch(() => {}); }
+  else { if (document.fullscreenElement) document.exitFullscreen(); render(); }
+}
+$("tvBtn").onclick = () => tv(true);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") tv(false);
+  if (isMobile() && !$("dlg").open){
+    if (e.key === "ArrowLeft") moveDay(-1);
+    if (e.key === "ArrowRight") moveDay(1);
+    if (e.key === "t" || e.key === "T"){ mobDate = iso(new Date()); render(); }
+  }
+});
+if (params.get("tv") === "1") { document.body.classList.add("tv"); view = "cal"; }
+
+/* Fit chips in TV mode only */
 function fitTV(){
   if (!document.body.classList.contains("tv")) return;
   const over = el => el.scrollHeight > el.clientHeight + 1;
@@ -380,131 +660,9 @@ function fitTV(){
   });
 }
 
-const openSup = new Set();
-const dd = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
-// Supplier performance: every delivery is judged against its ORIGINAL date (falls back to the current date if none was recorded)
-function renderPerf(){
-  const days = +$("pp").value, grace = +$("pg").value, t = iso(new Date()), cut = days ? iso(addDays(new Date(), -days)) : "";
-  const S = {}, T = {early:0, ontime:0, late:0, open:0};
-  items.forEach(i => {
-    const tg = i.origDue || i.due;
-    if (i.cancelled || !tg) return;
-    let out, v;
-    if (i.delivered && i.deliveredOn){ if (cut && i.deliveredOn < cut) return; v = dd(i.deliveredOn, tg); out = v < 0 ? "early" : v > grace ? "late" : "ontime"; }
-    else if (!i.delivered && tg < t){ if (cut && tg < cut) return; v = dd(t, tg); out = "open"; }
-    else return;
-    const s = S[i.company] = S[i.company] || {name:i.company, early:0, ontime:0, late:0, open:0, lateDays:0, worst:0, moved:0, rows:[]};
-    s[out]++; T[out]++;
-    if (out === "late") s.lateDays += v;
-    if (out === "late" || out === "open") s.worst = Math.max(s.worst, v);
-    if (i.origDue && i.origDue !== i.due) s.moved++;
-    s.rows.push({i, out, v, tg});
-  });
-  const pc = s => { const d = s.early + s.ontime + s.late; return d ? Math.round(100 * (s.early + s.ontime) / d) : null; };
-  const arr = Object.values(S).sort((a, b) => (pc(a) ?? 101) - (pc(b) ?? 101) || (b.late + b.open) - (a.late + a.open));
-  const dl = T.early + T.ontime + T.late;
-  const res = r => r.out === "early" ? `${-r.v} day${r.v === -1 ? "" : "s"} early` : r.out === "ontime" ? (r.v ? `On time (${r.v} day grace)` : "On time") : r.out === "late" ? `${r.v} day${r.v === 1 ? "" : "s"} late` : `Outstanding, ${r.v} day${r.v === 1 ? "" : "s"} overdue`;
-  let h = `<p style="color:var(--mute);padding:4px 2px;margin:0 0 6px">${dl ? Math.round(100 * (T.early + T.ontime) / dl) : 0}% of ${dl} delivered parts arrived on or before their original date: ${T.early} early, ${T.ontime} on time, ${T.late} late, plus ${T.open} still outstanding past their original date. Click a supplier to see its deliveries.</p>`;
-  if (!arr.length) { $("perf").innerHTML = h + `<p style="color:var(--mute);padding:20px">No delivered or overdue parts in this period yet.</p>`; return; }
-  h += `<table><thead><tr><th>Supplier</th><th>On-time</th><th>Delivered</th><th>Early</th><th>On time</th><th>Late</th><th>Avg days late</th><th>Worst</th><th>Dates moved</th><th>Outstanding</th></tr></thead><tbody>`;
-  arr.forEach(s => {
-    const p = pc(s), n = s.early + s.ontime + s.late;
-    h += `<tr class="sup" data-sup="${esc(s.name)}"><td>${openSup.has(s.name) ? "▾" : "▸"} ${esc(s.name)}</td><td class="pct ${p === null ? "" : p < 60 ? "r" : p < 80 ? "a" : "g"}">${p === null ? "–" : p + "%"}</td><td>${n}</td><td>${s.early}</td><td>${s.ontime}</td><td>${s.late}</td><td>${s.late ? (s.lateDays / s.late).toFixed(1) : "–"}</td><td>${s.worst ? s.worst + " d" : "–"}</td><td>${s.moved}</td><td>${s.open}</td></tr>`;
-    if (openSup.has(s.name)) s.rows.sort((a, b) => b.tg.localeCompare(a.tg)).forEach(r => {
-      h += `<tr class="sub" data-id="${r.i.id}"><td>${r.i.job ? `<span class="pj">${esc(r.i.job)}</span>` : ""}${esc(r.i.part)}</td><td colspan="3">Original ${nice(r.tg)}${r.i.due && r.i.due !== r.tg ? `, moved to ${nice(r.i.due)}` : ""}</td><td colspan="3">${r.i.deliveredOn ? "Delivered " + nice(r.i.deliveredOn) : "Not delivered"}</td><td colspan="3"><span class="tag ${r.out}">${res(r)}</span></td></tr>`;
-    });
-  });
-  $("perf").innerHTML = h + `</tbody></table>`;
-}
-
-function renderList(){
-  const q = $("q").value.toLowerCase(), f = $("fs").value;
-  const rows = items.filter(i => {
-    const s = status(i);
-    if (f === "open" && (i.delivered || i.cancelled)) return false;
-    if (f === "late" && s !== "late") return false;
-    if (f === "done" && !i.delivered) return false;
-    return !q || [i.company, i.part, i.ref, i.job, i.notes].join(" ").toLowerCase().includes(q);
-  }).sort((a,b) => a.due.localeCompare(b.due));
-  $("list").innerHTML = rows.length ? `<table><thead><tr><th>Due</th><th>Company</th><th>Part</th><th>Qty</th><th>Project</th><th>PO</th><th>Status</th><th>Chased</th><th></th></tr></thead><tbody>` +
-    rows.map(i => `<tr><td>${nice(i.due)}${i.origDue && i.origDue !== i.due ? `<div class="more">was ${nice(i.origDue)}</div>` : ""}</td><td>${esc(i.company)}</td><td>${esc(i.part)}<div class="more">${esc(i.notes)}</div></td><td>${i.qty||1}</td><td>${esc(i.job)}</td><td>${esc(i.ref)}</td><td><span class="tag ${status(i)}">${label[status(i)]}</span>${i.delivered && i.deliveredOn ? `<div class="more">${nice(i.deliveredOn)}</div>` : ""}</td><td>${i.chased||0}${i.lastChased ? `<div class="more">${nice(i.lastChased)}</div>` : ""}</td><td><button data-id="${i.id}" class="rowedit">Open</button></td></tr>`).join("") + `</tbody></table>`
-    : `<p style="color:var(--mute);padding:20px">No deliveries match. Use “Add delivery” to log one.</p>`;
-}
-
-function openDlg(it, date){
-  editing = it || null;
-  $("company").value = it?.company || ""; $("part").value = it?.part || "";
-  $("orig").value = it?.origDue || it?.due || date || iso(new Date()); $("due").value = it?.due || date || iso(new Date()); $("qty").value = it?.qty || 1;
-  $("ref").value = it?.ref || ""; $("job").value = it?.job || ""; $("notes").value = it?.notes || "";
-  $("dlv").style.display = $("chs").style.display = $("del").style.display = it ? "" : "none";
-  $("dlv").textContent = it?.delivered ? "Undo delivered" : "Mark delivered";
-  $("dlv").className = it?.delivered ? "" : "ok";
-  $("hist").textContent = it ? (it.moves ? `Date moved ${it.moves} time(s). ` : "") + `Chased ${it.chased||0} time(s)${it.lastChased ? ", last on " + nice(it.lastChased) : ""}${it.delivered && it.deliveredOn ? ". Delivered " + nice(it.deliveredOn) : ""}.` : "";
-  $("dlg").showModal();
-}
-const guard = p => p.catch(e => alert("Couldn’t save: " + e.message));
-
-$("f").addEventListener("submit", e => {
-  const data = {company:$("company").value.trim(), part:$("part").value.trim(), due:$("due").value, origDue:$("orig").value || $("due").value, qty:+$("qty").value || 1,
-    ref:$("ref").value.trim(), job:$("job").value.trim(), notes:$("notes").value.trim()};
-  if (editing && editing.due && editing.due !== data.due) data.moves = increment(1);
-  guard(editing ? updateDoc(doc(db,"shipments",editing.id), data)
-    : addDoc(COL, {...data, delivered:false, chased:0, createdAt:serverTimestamp()}));
-});
-$("dlv").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), editing.delivered ? {delivered:false, deliveredOn:null} : {delivered:true, deliveredOn:iso(new Date())})); $("dlg").close(); };
-$("chs").onclick = () => { guard(updateDoc(doc(db,"shipments",editing.id), {chased:increment(1), lastChased:iso(new Date())})); $("dlg").close(); };
-$("del").onclick = () => { if (confirm("Delete this delivery?")) { guard(deleteDoc(doc(db,"shipments",editing.id))); $("dlg").close(); } };
-$("cancel").onclick = () => $("dlg").close();
-$("addBtn").onclick = () => openDlg();
-
-document.addEventListener("click", e => {
-  const c = e.target.closest("[data-id]");
-  if (c) return openDlg(items.find(i => i.id === c.dataset.id));
-  const d = e.target.closest(".day");
-  if (d && !document.body.classList.contains("tv")) openDlg(null, d.dataset.date);
-});
-$("viewSeg").onclick = e => { if (e.target.dataset.view) { view = e.target.dataset.view; render(); } };
-$("navSeg").onclick = e => { const n = e.target.dataset.n; if (n !== undefined) { off = n === "0" ? 0 : off + +n; render(); } };
-$("q").oninput = $("fs").onchange = renderList;
-$("pp").onchange = $("pg").onchange = renderPerf;
-$("perf").onclick = e => { const r = e.target.closest("[data-sup]"); if (!r) return; const n = r.dataset.sup; openSup.has(n) ? openSup.delete(n) : openSup.add(n); renderPerf(); };
-
-// day view navigation
-$("dprev").onclick = () => { dayCur = iso(addDays(parse(dayCur), -1)); renderDay(); };
-$("dnext").onclick = () => { dayCur = iso(addDays(parse(dayCur),  1)); renderDay(); };
-$("dtoday").onclick = () => { dayCur = iso(new Date()); renderDay(); };
-let tx = null;
-$("dayview").addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, {passive:true});
-$("dayview").addEventListener("touchend", e => {
-  if (tx === null) return;
-  const dx = e.changedTouches[0].clientX - tx; tx = null;
-  if (Math.abs(dx) < 50) return;
-  dayCur = iso(addDays(parse(dayCur), dx < 0 ? 1 : -1)); renderDay();
-}, {passive:true});
-
-function tv(on){
-  document.body.classList.toggle("tv", on);
-  if (on) { view = "cal"; off = 0; render(); document.documentElement.requestFullscreen?.().catch(() => {}); }
-  else { if (document.fullscreenElement) document.exitFullscreen(); if (narrow()) view = "day"; render(); }
-}
-$("tvBtn").onclick = () => tv(true);
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") return tv(false);
-  if (view !== "day" || $("dlg").open) return;
-  if (e.key === "ArrowLeft") $("dprev").click();
-  if (e.key === "ArrowRight") $("dnext").click();
-});
-if (params.get("tv") === "1") { document.body.classList.add("tv"); view = "cal"; }
-
 setInterval(() => { $("clock").textContent = new Date().toLocaleString("en-GB", {weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}); }, 1000);
 setInterval(() => { if (!$("dlg").open) render(); }, 60000);
-let rz; addEventListener("resize", () => {
-  clearTimeout(rz);
-  rz = setTimeout(() => {
-    if (!document.body.classList.contains("tv")) view = narrow() ? "day" : "cal";
-    render();
-  }, 200);
-});
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 200); });
 document.fonts?.ready.then(render);
 render();
 </script>
