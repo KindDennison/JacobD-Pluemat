@@ -265,7 +265,7 @@ function renderCal(){
   items.forEach(i => (by[i.due] = by[i.due] || []).push(i));
   const old = items.filter(i => status(i) === "late" && i.due < startIso).sort((a,b) => a.due.localeCompare(b.due));
   const nodate = items.filter(i => !i.due && !i.delivered && !i.cancelled);
-  setTicker((old.length ? `<span class="lbl">Overdue from earlier:</span>` + old.map(chipHTML).join("") : "") +
+  setTicker((old.length ? `<span class="lbl">Overdue:</span>` + old.map(chipHTML).join("") : "") +
     (nodate.length ? `<span class="lbl" style="color:var(--amber)">No due date:</span>` + nodate.map(chipHTML).join("") : ""));
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 35; i++){
