@@ -65,7 +65,6 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 18px 18
 .strip{display:none;align-items:center;overflow:hidden;white-space:nowrap;flex:none;padding:4px 0}
 .strip .track{display:flex;align-items:center;width:max-content}
 .strip .seg{display:flex;align-items:center;gap:8px;padding-right:56px;flex:none}
-.strip.run{-webkit-mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent);mask-image:linear-gradient(90deg,transparent,#000 2%,#000 98%,transparent)}
 .strip.run .track{animation:tick var(--dur,40s) linear infinite}
 .strip.run:hover .track{animation-play-state:paused}
 @keyframes tick{to{transform:translateX(-50%)}}
@@ -187,8 +186,6 @@ tr.co-row:hover td{background:#1c2733}
   .acts{position:sticky;bottom:0;background:var(--panel);padding-top:8px}
   .acts button{flex:1 1 44%;min-height:var(--tap)}
 }
-@media(prefers-reduced-motion:no-preference){.chip.late{animation:pulse 2.4s ease-in-out infinite}}
-@keyframes pulse{50%{filter:brightness(1.25)}}
 </style>
 </head>
 <body>
@@ -296,6 +293,33 @@ if (params.get("view") === "list") view = "list";
 if (params.get("view") === "rep") view = "rep";
 mobDate = params.get("date") || iso(new Date());
 
+const DEBUG = params.get("debug") === "1";
+const dbgLines = [];
+function dlog(t){
+  if (!DEBUG) return;
+  dbgLines.unshift(new Date().toLocaleTimeString("en-GB") + "  " + t);
+  dbgLines.length = Math.min(dbgLines.length, 16);
+  let p = $("dbg");
+  if (!p){ p = document.createElement("pre"); p.id = "dbg"; p.style.cssText = "position:fixed;left:8px;bottom:8px;max-width:60vw;margin:0;padding:8px 10px;background:rgba(0,0,0,.85);color:#8f8;font:12px/1.35 monospace;z-index:99;white-space:pre-wrap;pointer-events:none"; document.body.appendChild(p); }
+  p.textContent = dbgLines.join("\n");
+}
+if (DEBUG){
+  let last = "";
+  setInterval(() => {
+    const vw = innerWidth, vh = innerHeight, strip = $("strip"), sr = strip.getBoundingClientRect();
+    const reds = [...document.querySelectorAll(".chip.late, .mob-item.late")];
+    const seen = reds.filter(c => {
+      const r = c.getBoundingClientRect(), inStrip = !!c.closest("#strip");
+      if (r.width === 0 || r.right <= 0 || r.left >= vw || r.bottom <= 0 || r.top >= vh) return false;
+      return !inStrip || (r.right > sr.left && r.left < sr.right);
+    }).length;
+    const s = `redDOM=${reds.length} redOnScreen=${seen} items=${items.length} ribbon=${strip.className || "off"}`;
+    if (s !== last){ last = s; dlog(s); }
+  }, 2000);
+  addEventListener("online", () => dlog("browser online"));
+  addEventListener("offline", () => dlog("browser OFFLINE"));
+  document.addEventListener("visibilitychange", () => dlog("tab " + (document.hidden ? "hidden" : "visible")));
+}
 const isMobile = () => matchMedia("(max-width:760px)").matches;
 
 /* The date a delivery is actually expected: revised date wins, original is the baseline. */
@@ -335,8 +359,9 @@ const LIVE_Q = query(COL, where("live", "==", true));
 let gotServer = false;
 onSnapshot(LIVE_Q, {includeMetadataChanges:true}, snap => {
   const fromCache = snap.metadata.fromCache;
-  console.info(new Date().toLocaleTimeString(), "snapshot", snap.size, "fromCache:", fromCache);
-  if (fromCache && gotServer && !snap.metadata.hasPendingWrites) return;
+  const skip = fromCache && gotServer && !snap.metadata.hasPendingWrites;
+  dlog(`snapshot size=${snap.size} fromCache=${fromCache} pending=${snap.metadata.hasPendingWrites}${skip ? " IGNORED" : ""}`);
+  if (skip) return;
   if (!fromCache){
     gotServer = true;
     const n = snap.docChanges().length;
@@ -349,6 +374,7 @@ onSnapshot(LIVE_Q, {includeMetadataChanges:true}, snap => {
   sweepArchive();
   startRefresh();
 }, err => {
+  dlog("LISTENER ERROR " + err.code + ": " + err.message);
   $("msg").style.display = "block";
   $("msg").textContent = "Can’t read the shipments collection: " + err.message + ". Check the Firestore rules allow reads and writes on “shipments”, and that a composite index exists on delivered + deliveredOn.";
 });
