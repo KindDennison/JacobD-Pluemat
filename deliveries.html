@@ -42,13 +42,11 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 18px 18
 .mh{background:var(--panel);padding:8px 14px;font-size:clamp(18px,1.6vw,34px);font-weight:700;border-left:8px solid var(--blue)}
 .mon.mc1 .mh{border-left-color:var(--amber)}
 .tv .mh{padding:4px 14px;font-size:clamp(16px,2.4vh,32px)}
-
 .day.mc1{background:#1d2c3f}
 .day.we{background:#0a0f15}
 .day.mc1.we{background:#0d1520}
 .pj{display:inline-block;background:rgba(255,255,255,.2);border-radius:3px;padding:0 .4em;margin-right:.4em;font-weight:700;white-space:nowrap}
 .wd{display:none}
-
 .day.pad{background:#090d12;cursor:default}
 .day.past{opacity:.6}
 .day.today{box-shadow:inset 0 0 0 4px var(--amber);background:#2e2812;opacity:1}
@@ -112,7 +110,7 @@ form .full{grid-column:1/-1}
 .hist{grid-column:1/-1;font-size:13px;color:var(--mute)}
 .slip{display:inline-block;background:var(--amber);color:#1a1200;border-radius:3px;padding:0 .35em;font-weight:700;font-size:.92em;margin-left:.35em;white-space:nowrap}
 
-/* ---------- Supplier reliability tab ---------- */
+/* Supplier reliability tab */
 .rep-wrap{overflow:auto;flex:1;min-height:0}
 .rep-sum{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px}
 .rep-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 16px;min-width:140px}
@@ -132,22 +130,23 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 tr.co-row{cursor:pointer}
 tr.co-row:hover td{background:#1c2733}
 
-/* ---------- Mobile day view ---------- */
+/* Mobile day view */
 .daynav{display:none;align-items:center;gap:8px;flex-wrap:nowrap}
 .daynav button{min-width:var(--tap);min-height:var(--tap);font-size:20px;display:flex;align-items:center;justify-content:center;padding:0}
 .daynav .dt{flex:1;text-align:center;font-weight:700;font-size:17px;line-height:1.2;min-width:0}
 .daynav .dt small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
-.mobile-list{display:none;flex:1;overflow:auto;flex-direction:column;gap:8px}
-.mob-day-h{display:flex;align-items:baseline;gap:8px;padding:2px 2px 6px;font-size:15px;color:var(--mute);font-weight:600}
+.mobile-list{display:none;flex:1;min-height:0;overflow:auto;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
+.mob-day-h{flex:none;display:flex;align-items:baseline;gap:8px;padding:2px 2px 6px;font-size:15px;color:var(--mute);font-weight:600}
 .mob-day-h b{color:var(--text);font-size:16px}
-.mob-item{display:block;width:100%;text-align:left;background:#16212d;border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:var(--r);padding:12px 14px;cursor:pointer;min-height:var(--tap)}
+.mob-item{flex:none;display:block;width:100%;text-align:left;background:#16212d;border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:var(--r);padding:12px 14px;cursor:pointer;min-height:var(--tap);overflow:hidden}
 .mob-item.late{border-left-color:var(--red);background:#2a1618}
 .mob-item.soon,.mob-item.today{border-left-color:var(--amber);background:#241f10}
 .mob-item.done{border-left-color:var(--green);background:#12241a;opacity:.75}
 .mob-item.cancel{border-left-color:#6b7785;opacity:.6;text-decoration:line-through}
 .mob-item .r1{display:flex;gap:8px;align-items:baseline;font-size:17px;font-weight:600}
+.mob-item .r1>span:first-child{min-width:0;overflow-wrap:anywhere}
 .mob-item .r1 .qty{margin-left:auto;font-weight:400;color:var(--mute);font-size:14px;white-space:nowrap}
-.mob-item .r2{color:var(--mute);font-size:14px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mob-item .r2{color:var(--mute);font-size:14px;margin-top:3px;overflow:hidden;overflow-wrap:anywhere;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .mob-item .r3{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}
 .mob-item .r3 .tag{font-size:11px;padding:1px 7px}
 .mob-empty{color:var(--mute);padding:36px 12px;text-align:center}
@@ -165,14 +164,14 @@ tr.co-row:hover td{background:#1c2733}
 
 @media(max-width:760px){
   header{padding:10px 12px;gap:8px}
-  h1{font-size:17px;flex:1 1 100%}
+  h1{font-size:17px;flex:1 1 0;min-width:0}
+  .sp,#tvBtn,#rdBadge{display:none!important}
   .stats{font-size:13px;gap:12px;order:3;flex:1 1 100%}
   .stats b{font-size:17px}
   header .ctl{order:4;flex:1 1 100%;justify-content:flex-start;gap:6px}
-  header .ctl>button{flex:0 0 auto;min-height:var(--tap)}
   #addBtn{order:2;min-height:var(--tap)}
   .seg button{min-height:var(--tap);padding:6px 14px}
-  main{padding:8px 10px 10px;gap:8px}
+  main{padding:8px 10px calc(10px + env(safe-area-inset-bottom));gap:8px}
   .legend{display:none}
   .strip{padding:2px 0}
   .strip .chip{font-size:13px}
@@ -202,7 +201,6 @@ tr.co-row:hover td{background:#1c2733}
   <div class="ctl tools">
     <div class="seg" id="viewSeg"><button data-view="cal" class="on">Calendar</button><button data-view="list">List</button><button data-view="rep">Suppliers</button></div>
     <div class="seg" id="navSeg"><button data-n="-1" aria-label="Previous week">‹</button><button data-n="0">This week</button><button data-n="1" aria-label="Next week">›</button></div>
-    <button type="button" id="tlBtn">Project timeline</button>
     <button id="tvBtn">TV mode</button>
   </div>
   <button class="pri" id="addBtn">Add delivery</button>
@@ -273,10 +271,7 @@ const firebaseConfig = {
   appId: "1:915336870349:web:c070e9b3fc0b688fe62c84"
 };
 
-/* ---------- Persistent local cache ----------
-   Cached copy on disk, shared across tabs. Live updates still arrive over the
-   network listener below; the cache only means a reload or reconnect paints
-   from disk instead of re-billing the whole collection. */
+/* Persistent local cache: a reload or reconnect paints from disk instead of re-billing the whole collection. */
 const app = initializeApp(firebaseConfig);
 let db;
 try {
@@ -319,15 +314,7 @@ function status(it){
 }
 const label = {cancel:"Cancelled", late:"Overdue", done:"Delivered", today:"Due today", soon:"Due soon", wait:"Due"};
 
-function slip(it){
-  if (!it.due) return 0;
-  if (it.delivered) return Math.max(0, daysBetween(it.due, it.deliveredOn || eff(it)));
-  if (it.cancelled) return 0;
-  const today = iso(new Date());
-  return eff(it) < today ? daysBetween(it.due, today) : 0;
-}
 const slipped = it => !!(it.revised && it.due && it.revised > it.due);
-
 const slipTag = it => {
   if (!slipped(it)) return "";
   const n = daysBetween(it.due, it.revised);
@@ -337,17 +324,25 @@ const slipTag = it => {
 const chipHTML = it => `<button class="chip ${status(it)}" data-id="${it.id}" title="${esc(it.company)}: ${esc(it.part)}${it.job ? " · Project " + esc(it.job) : ""}${it.ref ? " (PO " + esc(it.ref) + ")" : ""}${slipped(it) ? " · Original " + esc(nice(it.due)) : ""}">${it.job ? `<span class="pj">${esc(it.job)}</span>` : ""}<b>${esc(it.company)}</b><span class="pt"> ${esc(it.part)}${it.qty > 1 ? " ×" + it.qty : ""}</span>${slipTag(it)}</button>`;
 
 /* ---------- Rolling 90 day window ----------
-   Documents carry a boolean `live`. The listener only pulls live == true, so
-   archived history costs nothing. Anything delivered more than 90 days ago is
-   flipped to live:false by the sweep below. */
+   Documents carry a boolean `live`. The listener only pulls live == true, so archived history
+   costs nothing. Anything delivered more than 90 days ago is flipped to live:false by the sweep. */
 const WINDOW_DAYS = 90;
 const LIVE_Q = query(COL, where("live", "==", true));
 
-onSnapshot(LIVE_Q, {includeMetadataChanges:false}, snap => {
+/* Metadata changes are requested so we can tell cache-only snapshots from server ones. After the first real
+   server result, cache-only snapshots are ignored: they can be partial after sleep, a dropped connection, or
+   Safari losing IndexedDB, which is what made overdue items blink out. */
+let gotServer = false;
+onSnapshot(LIVE_Q, {includeMetadataChanges:true}, snap => {
+  const fromCache = snap.metadata.fromCache;
+  console.info(new Date().toLocaleTimeString(), "snapshot", snap.size, "fromCache:", fromCache);
+  if (fromCache && gotServer && !snap.metadata.hasPendingWrites) return;
+  if (!fromCache){
+    gotServer = true;
+    const n = snap.docChanges().length;
+    if (n) addReads(n);
+  }
   items = snap.docs.map(d => ({id:d.id, ...d.data()}));
-  /* billed reads only, not cache reads */
-  const billed = snap.docChanges({includeMetadataChanges:true}).filter(c => !c.doc.metadata.fromCache).length;
-  if (billed) addReads(billed);
   $("msg").style.display = "none";
   $("cos").innerHTML = [...new Set(items.map(i => i.company))].sort().map(c => `<option value="${esc(c)}">`).join("");
   render();
@@ -375,10 +370,12 @@ function paintReads(){
 paintReads();
 
 /* ---------- Archive sweep ----------
-   Run at most once per browser per day, and only when this tab can write
-   (i.e. not a read-only viewer). Only documents that actually match are billed. */
+   At most once per page load and once per browser per day. Only documents that actually match are billed. */
 const SWEEP_KEY = "spectre.swept." + new Date().toISOString().slice(0,10);
+let sweepStarted = false;
 async function sweepArchive(){
+  if (sweepStarted) return;
+  sweepStarted = true;
   try { if (localStorage.getItem(SWEEP_KEY)) return; } catch (e) {}
   const cutoff = iso(addDays(new Date(), -WINDOW_DAYS));
   try {
@@ -393,9 +390,7 @@ async function sweepArchive(){
   }
 }
 
-/* ---------- Periodic refresh ----------
-   The live listener reconnects on its own, but a tab left open for days can
-   drift from server state after sleep or a long outage. Pull once an hour. */
+/* ---------- Hourly redraw (keeps dates and statuses right on a tab left open for days) ---------- */
 let refreshTimer = null;
 function startRefresh(){
   if (refreshTimer) return;
@@ -438,7 +433,7 @@ function setTicker(html){
   strip.classList.remove("run");
   strip.innerHTML = `<div class="track"><div class="seg">${html}</div></div>`;
   const w = strip.firstChild.firstChild.scrollWidth;
-  if (w > strip.clientWidth && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+  if (w > strip.clientWidth){
     strip.firstChild.innerHTML = `<div class="seg">${html}</div><div class="seg">${html}</div>`;
     strip.style.setProperty("--dur", (w / 80) + "s");
     strip.classList.add("run");
@@ -446,6 +441,7 @@ function setTicker(html){
 }
 
 /* ---------------- Calendar (desktop) ---------------- */
+const it_dated = it => !!(eff(it));
 function renderCal(){
   const now = new Date(), today = iso(now), idx = d => (d.getDay() + 6) % 7;
   const start = addDays(now, -idx(now) - 7 + off * 7), end = addDays(start, 34), startIso = iso(start);
@@ -458,7 +454,7 @@ function renderCal(){
   let h = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d => `<div class="dow">${d}</div>`).join("");
   for (let i = 0; i < 35; i++){
     const d = addDays(start, i), key = iso(d);
-    const list = (by[key] || []).slice().sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
+    const list = (by[key] || []).slice().sort((a,b) => (a.delivered - b.delivered) || (a.company || "").localeCompare(b.company || ""));
     const mo = i === 0 || d.getDate() === 1 ? `<em>${d.toLocaleDateString("en-GB", {month:"short"})}</em>` : "";
     h += `<div class="day mc${d.getMonth() % 2}${d.getDay()%6===0?" we":""}${key<today?" past":""}${key===today?" today":""}" data-date="${key}"><div class="dn"><span class="wd">${d.toLocaleDateString("en-GB",{weekday:"short"})}</span><b>${d.getDate()}</b>${mo}</div><div class="ch">` + list.map(chipHTML).join("") + `</div></div>`;
   }
@@ -466,7 +462,6 @@ function renderCal(){
   $("cal").innerHTML = `<section class="mon mc0"><div class="mh">${f(start)} – ${f(end, true)}</div><div class="mgrid" style="--n:5">${h}</div></section>`;
   fitTV();
 }
-const it_dated = it => !!(eff(it));
 
 /* ---------------- Mobile day view ---------------- */
 function renderMob(){
@@ -486,7 +481,7 @@ function renderMob(){
   }
   $("mobWeek").innerHTML = wk;
 
-  const list = (by[mobDate] || []).slice().sort((a,b) => (a.delivered - b.delivered) || a.company.localeCompare(b.company));
+  const list = (by[mobDate] || []).slice().sort((a,b) => (a.delivered - b.delivered) || (a.company || "").localeCompare(b.company || ""));
   let h = `<div class="mob-day-h"><b>${list.length}</b>${list.length === 1 ? "delivery" : "deliveries"} on ${esc(parse(mobDate).toLocaleDateString("en-GB",{day:"numeric", month:"short"}))}</div>`;
   if (!list.length){
     h += `<div class="mob-empty">Nothing due this day.<br><span style="font-size:14px">Tap a date above, swipe left or right, or use “Add delivery”.</span></div>`;
@@ -502,11 +497,6 @@ function renderMob(){
     }).join("");
   }
   $("mobList").innerHTML = h;
-
-  const lateOther = items.filter(i => status(i) === "late" && eff(i) !== mobDate).sort((a,b) => eff(a).localeCompare(eff(b)));
-  const nodate = items.filter(i => !it_dated(i) && !i.delivered && !i.cancelled);
-  setTicker((lateOther.length ? `<span class="lbl">Overdue:</span>` + lateOther.map(chipHTML).join("") : "") +
-    (nodate.length ? `<span class="lbl" style="color:var(--amber)">No date:</span>` + nodate.map(chipHTML).join("") : ""));
 }
 
 function moveDay(n){
@@ -652,7 +642,6 @@ $("push").onclick = () => {
 $("del").onclick = () => { if (confirm("Delete this delivery?")) { guard(deleteDoc(doc(db,"shipments",editing.id))); $("dlg").close(); } };
 $("cancel").onclick = () => $("dlg").close();
 $("addBtn").onclick = () => openDlg(null, isMobile() ? mobDate : undefined);
-$("tlBtn").onclick = () => { location.href = "projecttimeline.html"; };
 
 document.addEventListener("click", e => {
   const row = e.target.closest(".co-row");
@@ -702,6 +691,7 @@ document.addEventListener("keydown", e => {
 });
 if (params.get("tv") === "1") { document.body.classList.add("tv"); view = "cal"; }
 
+/* TV only: shrink or drop chips until every day fits its cell, so no text is cut off mid-line. */
 function fitTV(){
   if (!document.body.classList.contains("tv")) return;
   const over = el => el.scrollHeight > el.clientHeight + 1;
