@@ -125,12 +125,6 @@ input,select{width:100%;padding:9px 10px;border:1.5px solid var(--line);border-r
 
 <section class="card"><h2>Recent weigh-ins</h2><div id="hist"></div><h2 style="margin-top:18px">Recent pies</h2><div id="pieHist"></div></section>
 
-<section class="card" id="migCard">
-  <h2>One-off data migration</h2>
-  <div class="sub">Copies existing weigh-ins and pies into the new compact storage. Safe to run more than once. Old data is left untouched. Delete this section once you have run it.</div>
-  <button class="go" id="mig" style="margin-top:10px">Migrate old data</button>
-  <div class="hint" id="migOut" style="margin-top:8px"></div>
-</section>
 </div>
 
 <script type="module">
@@ -333,22 +327,6 @@ document.addEventListener('click',async e=>{
     }
   }catch(err){fail(err);}
 });
-
-// one-off migration: old per-entry docs -> per-person array docs (idempotent, old data untouched)
-$('#mig').onclick=async()=>{
-  const out=$('#migOut'); out.textContent='Migrating…';
-  try{
-    const [w,p]=await Promise.all([getDocs(collection(db,'ff_weights')),getDocs(collection(db,'ff_pies'))]);
-    const gw={}, gp={};
-    w.docs.forEach(d=>{const x=d.data(); (gw[x.personId]=gw[x.personId]||[]).push({id:d.id,date:x.date,kg:x.kg});});
-    p.docs.forEach(d=>{const x=d.data(); (gp[x.personId]=gp[x.personId]||[]).push({id:d.id,date:x.date,count:x.count,note:x.note||''});});
-    await Promise.all([
-      ...Object.entries(gw).map(([k,v])=>setDoc(doc(db,WEIGHTS,k),{entries:arrayUnion(...v)},{merge:true})),
-      ...Object.entries(gp).map(([k,v])=>setDoc(doc(db,PIES,k),{entries:arrayUnion(...v)},{merge:true}))
-    ]);
-    out.textContent=`Done: ${w.size} weigh-ins and ${p.size} pies copied. Old collections left untouched.`;
-  }catch(err){fail(err); out.textContent='';}
-};
 </script>
 </body>
 </html>
