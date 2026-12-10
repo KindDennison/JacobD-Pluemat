@@ -124,11 +124,18 @@ input,select{width:100%;padding:9px 10px;border:1.5px solid var(--line);border-r
 </div>
 
 <section class="card"><h2>Recent weigh-ins</h2><div id="hist"></div><h2 style="margin-top:18px">Recent pies</h2><div id="pieHist"></div></section>
+
+<section class="card" id="migCard">
+  <h2>One-off data migration</h2>
+  <div class="sub">Copies existing weigh-ins and pies into the new compact storage. Safe to run more than once. Old data is left untouched. Delete this section once you have run it.</div>
+  <button class="go" id="mig" style="margin-top:10px">Migrate old data</button>
+  <div class="hint" id="migOut" style="margin-top:8px"></div>
+</section>
 </div>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,collection,addDoc,deleteDoc,updateDoc,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,addDoc,deleteDoc,updateDoc,setDoc,getDocs,arrayUnion,arrayRemove,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDJXVZE2VZXPH9jJvzgz9ozBvvbiJfmLbw",
@@ -138,8 +145,13 @@ const firebaseConfig = {
   messagingSenderId: "915336870349",
   appId: "1:915336870349:web:c070e9b3fc0b688fe62c84"
 };
-const db = getFirestore(initializeApp(firebaseConfig));
-const PEOPLE = collection(db,'ff_people'), WEIGHTS = collection(db,'ff_weights'), PIES = collection(db,'ff_pies');
+const app = initializeApp(firebaseConfig);
+let db;
+try{ db = initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})}); }
+catch(e){ db = initializeFirestore(app,{}); }
+
+// People: one doc per person. Weigh-ins and pies: ONE doc per person holding an "entries" array.
+const PEOPLE='ff_people', WEIGHTS='ff_weights_v2', PIES='ff_pies_v2';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -154,11 +166,16 @@ const day = d => new Date(d+'T12:00:00');
 const lbl = d => day(d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const today = () => { const d=new Date(); return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
-const fail = e => { const b=$('#err'); b.style.display='block'; b.textContent='Could not reach the database: '+e.message+' (check your Firestore rules allow ff_people and ff_weights)'; };
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+const fail = e => { const b=$('#err'); b.style.display='block'; b.textContent='Could not reach the database: '+e.message+' (check your Firestore rules allow ff_people, ff_weights_v2 and ff_pies_v2)'; };
+// flatten per-person docs back into flat arrays: {id, personId, ...entry}
+const flat = s => s.docs.flatMap(d=>(d.data().entries||[]).map(e=>({...e,personId:d.id})));
+// strip personId to recover the exact stored entry (needed for arrayRemove)
+const raw = ({personId,...e}) => e;
 
-onSnapshot(PEOPLE, s=>{ people=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); render(); }, fail);
-onSnapshot(WEIGHTS, s=>{ weights=s.docs.map(d=>({id:d.id,...d.data()})); render(); }, fail);
-onSnapshot(PIES, s=>{ pies=s.docs.map(d=>({id:d.id,...d.data()})); render(); }, fail);
+onSnapshot(collection(db,PEOPLE), s=>{ people=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); render(); }, fail);
+onSnapshot(collection(db,WEIGHTS), s=>{ weights=flat(s); render(); }, fail);
+onSnapshot(collection(db,PIES), s=>{ pies=flat(s); render(); }, fail);
 
 function stats(p){
   const ws = weights.filter(w=>w.personId===p.id).sort((a,b)=>a.date.localeCompare(b.date));
@@ -207,10 +224,10 @@ function render(){
 
   const nameOf=id=>(people.find(p=>p.id===id)||{}).name||'?';
   const recent=weights.filter(w=>view==='all'||w.personId===view).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
-  $('#hist').innerHTML = recent.length ? recent.map(w=>`<div class="hist"><span>${lbl(w.date)} · <b>${esc(nameOf(w.personId))}</b></span><span>${fmt(w.kg)} <button class="x" data-dw="${w.id}" title="Delete weigh-in" aria-label="Delete weigh-in">×</button></span></div>`).join('') : '<div class="empty">No weigh-ins logged yet.</div>';
+  $('#hist').innerHTML = recent.length ? recent.map(w=>`<div class="hist"><span>${lbl(w.date)} · <b>${esc(nameOf(w.personId))}</b></span><span>${fmt(w.kg)} <button class="x" data-dw="${w.id}" data-pid="${w.personId}" title="Delete weigh-in" aria-label="Delete weigh-in">×</button></span></div>`).join('') : '<div class="empty">No weigh-ins logged yet.</div>';
 
   const pr=pies.filter(w=>view==='all'||w.personId===view).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
-  $('#pieHist').innerHTML = pr.length ? pr.map(q=>`<div class="hist"><span>${lbl(q.date)} · <b>${esc(nameOf(q.personId))}</b>${q.note?` · ${esc(q.note)}`:''}</span><span>🥧 ×${q.count} <button class="x" data-dpie="${q.id}" title="Delete pie" aria-label="Delete pie">×</button></span></div>`).join('') : '<div class="empty">No pies confessed. Suspicious.</div>';
+  $('#pieHist').innerHTML = pr.length ? pr.map(q=>`<div class="hist"><span>${lbl(q.date)} · <b>${esc(nameOf(q.personId))}</b>${q.note?` · ${esc(q.note)}`:''}</span><span>🥧 ×${q.count} <button class="x" data-dpie="${q.id}" data-pid="${q.personId}" title="Delete pie" aria-label="Delete pie">×</button></span></div>`).join('') : '<div class="empty">No pies confessed. Suspicious.</div>';
   renderPies(st);
   drawChart(active);
 }
@@ -268,7 +285,8 @@ $('#fWeight').onsubmit=async e=>{
   e.preventDefault();
   const v=parseFloat($('#wVal').value); if(!(v>0)||!$('#wPerson').value) return;
   try{
-    await addDoc(WEIGHTS,{personId:$('#wPerson').value,kg:+(unit==='kg'?v:v/LB).toFixed(2),date:$('#wDate').value});
+    const entry={id:uid(),date:$('#wDate').value,kg:+(unit==='kg'?v:v/LB).toFixed(2)};
+    await setDoc(doc(db,WEIGHTS,$('#wPerson').value),{entries:arrayUnion(entry)},{merge:true});
     $('#wVal').value=''; $('#wVal').focus();
   }catch(err){fail(err);}
 };
@@ -277,7 +295,8 @@ $('#fPie').onsubmit=async e=>{
   e.preventDefault();
   const n=parseInt($('#pieN').value,10); if(!(n>0)||!$('#pPerson').value) return;
   try{
-    await addDoc(PIES,{personId:$('#pPerson').value,date:$('#pieDate').value,count:n,note:$('#pieNote').value.trim().slice(0,30)});
+    const entry={id:uid(),date:$('#pieDate').value,count:n,note:$('#pieNote').value.trim().slice(0,30)};
+    await setDoc(doc(db,PIES,$('#pPerson').value),{entries:arrayUnion(entry)},{merge:true});
     $('#pieN').value=1; $('#pieNote').value='';
   }catch(err){fail(err);}
 };
@@ -285,28 +304,51 @@ $('#fPerson').onsubmit=async e=>{
   e.preventDefault();
   const name=$('#pName').value.trim(), g=parseFloat($('#pGoal').value); if(!name) return;
   try{
-    await addDoc(PEOPLE,{name,color:$('#pColor').value,created:Date.now(),goal:g>0?+(unit==='kg'?g:g/LB).toFixed(2):null});
+    await addDoc(collection(db,PEOPLE),{name,color:$('#pColor').value,created:Date.now(),goal:g>0?+(unit==='kg'?g:g/LB).toFixed(2):null});
     e.target.reset();delete $('#pColor').dataset.t;render();
   }catch(err){fail(err);}
 };
 document.addEventListener('change',async e=>{
   const c=e.target.closest('[data-pc]'), g=e.target.closest('[data-pg]');
   try{
-    if(c) await updateDoc(doc(db,'ff_people',c.dataset.pc),{color:c.value});
-    if(g){const v=parseFloat(g.value); await updateDoc(doc(db,'ff_people',g.dataset.pg),{goal:v>0?+(unit==='kg'?v:v/LB).toFixed(2):null});}
+    if(c) await updateDoc(doc(db,PEOPLE,c.dataset.pc),{color:c.value});
+    if(g){const v=parseFloat(g.value); await updateDoc(doc(db,PEOPLE,g.dataset.pg),{goal:v>0?+(unit==='kg'?v:v/LB).toFixed(2):null});}
   }catch(err){fail(err);}
 });
 document.addEventListener('click',async e=>{
   const w=e.target.closest('[data-dw]'), p=e.target.closest('[data-dp]'), pi=e.target.closest('[data-dpie]');
   try{
-    if(pi&&confirm('Delete this pie entry?')) await deleteDoc(doc(db,'ff_pies',pi.dataset.dpie));
-    if(w&&confirm('Delete this weigh-in?')) await deleteDoc(doc(db,'ff_weights',w.dataset.dw));
+    if(pi&&confirm('Delete this pie entry?')){
+      const q=pies.find(x=>x.id===pi.dataset.dpie&&x.personId===pi.dataset.pid);
+      if(q) await updateDoc(doc(db,PIES,q.personId),{entries:arrayRemove(raw(q))});
+    }
+    if(w&&confirm('Delete this weigh-in?')){
+      const x=weights.find(r=>r.id===w.dataset.dw&&r.personId===w.dataset.pid);
+      if(x) await updateDoc(doc(db,WEIGHTS,x.personId),{entries:arrayRemove(raw(x))});
+    }
     if(p&&confirm('Remove this fighter and all their weigh-ins?')){
-      await Promise.all([...weights.filter(x=>x.personId===p.dataset.dp).map(x=>deleteDoc(doc(db,'ff_weights',x.id))),...pies.filter(x=>x.personId===p.dataset.dp).map(x=>deleteDoc(doc(db,'ff_pies',x.id)))]);
-      await deleteDoc(doc(db,'ff_people',p.dataset.dp));
+      const id=p.dataset.dp;
+      await Promise.all([deleteDoc(doc(db,WEIGHTS,id)),deleteDoc(doc(db,PIES,id))]);
+      await deleteDoc(doc(db,PEOPLE,id));
     }
   }catch(err){fail(err);}
 });
+
+// one-off migration: old per-entry docs -> per-person array docs (idempotent, old data untouched)
+$('#mig').onclick=async()=>{
+  const out=$('#migOut'); out.textContent='Migrating…';
+  try{
+    const [w,p]=await Promise.all([getDocs(collection(db,'ff_weights')),getDocs(collection(db,'ff_pies'))]);
+    const gw={}, gp={};
+    w.docs.forEach(d=>{const x=d.data(); (gw[x.personId]=gw[x.personId]||[]).push({id:d.id,date:x.date,kg:x.kg});});
+    p.docs.forEach(d=>{const x=d.data(); (gp[x.personId]=gp[x.personId]||[]).push({id:d.id,date:x.date,count:x.count,note:x.note||''});});
+    await Promise.all([
+      ...Object.entries(gw).map(([k,v])=>setDoc(doc(db,WEIGHTS,k),{entries:arrayUnion(...v)},{merge:true})),
+      ...Object.entries(gp).map(([k,v])=>setDoc(doc(db,PIES,k),{entries:arrayUnion(...v)},{merge:true}))
+    ]);
+    out.textContent=`Done: ${w.size} weigh-ins and ${p.size} pies copied. Old collections left untouched.`;
+  }catch(err){fail(err); out.textContent='';}
+};
 </script>
 </body>
 </html>
