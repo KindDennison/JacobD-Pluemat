@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gland Calculator | M16 &amp; M20</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --ink: #1d2733;
+    --muted: #5b6878;
+    --line: #dbe2ea;
+    --accent: #0b6bcb;
+    --accent-dark: #084f96;
+    --m16: #0b6bcb;
+    --m20: #b45309;
+    --shadow: 0 10px 30px rgba(20, 35, 55, 0.08);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 28px 18px 48px;
+  }
+  header h1 {
+    margin: 0 0 4px;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    letter-spacing: -0.02em;
+  }
+  header p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-top: 20px;
+  }
+  .card h2 {
+    margin: 0 0 14px;
+    font-size: 1.05rem;
+    letter-spacing: 0.01em;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .field label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.92rem;
+    margin-bottom: 6px;
+  }
+  .field .hint {
+    display: block;
+    font-weight: 400;
+    color: var(--muted);
+    font-size: 0.8rem;
+    margin-top: 2px;
+  }
+  input[type="number"], select {
+    width: 100%;
+    font: inherit;
+    font-size: 1.05rem;
+    padding: 10px 12px;
+    border: 1px solid #c3ccd8;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+  }
+  input[type="number"]:focus, select:focus {
+    outline: 3px solid rgba(11, 107, 203, 0.22);
+    border-color: var(--accent);
+  }
+  .results {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .total {
+    border-radius: 12px;
+    padding: 18px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  .total.m16 { background: linear-gradient(135deg, #0b6bcb, #084f96); }
+  .total.m20 { background: linear-gradient(135deg, #c2620a, #8a4307); }
+  .total .name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    opacity: 0.9;
+  }
+  .total .value {
+    font-size: clamp(2.2rem, 8vw, 3.2rem);
+    font-weight: 800;
+    line-height: 1.1;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .total .sub {
+    font-size: 0.82rem;
+    opacity: 0.85;
+    margin-top: 4px;
+  }
+  .grand {
+    margin-top: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: #eef3f9;
+    font-weight: 600;
+  }
+  .grand strong {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.94rem;
+  }
+  th, td {
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  thead th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tfoot td {
+    border-top: 2px solid #b9c4d2;
+    font-weight: 700;
+    border-bottom: 0;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  button {
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 10px;
+    padding: 10px 16px;
+    border: 1px solid #c3ccd8;
+    background: #fff;
+    color: var(--ink);
+  }
+  button:hover { background: #f1f5f9; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { background: var(--accent-dark); }
+  .note {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .convention {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .convention label { font-weight: 600; font-size: 0.9rem; }
+  .convention select { margin-top: 6px; max-width: 420px; }
+  @media (max-width: 560px) {
+    .grid, .results { grid-template-columns: 1fr; }
+    .card { padding: 16px; }
+  }
+  @media print {
+    body { background: #fff; }
+    .card { box-shadow: none; }
+    .actions { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Gland Calculator</h1>
+    <p>Enter the equipment quantities to get the M16 and M20 glands required.</p>
+  </header>
+
+  <section class="card" aria-labelledby="inputs-heading">
+    <h2 id="inputs-heading">Equipment quantities</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="fans">Fans</label>
+        <input id="fans" type="number" min="0" step="1" inputmode="numeric" value="0" autocomplete="off">
+        <span class="hint">Per fan: 1 x Ø20, 2 x Ø16</span>
+      </div>
+      <div class="field">
+        <label for="pdts">PDT plates</label>
+        <input id="pdts" type="number" min="0" step="1" inputmode="numeric" value="0" autocomplete="off">
+        <span class="hint">Per PDT: 3 x Ø16</span>
+      </div>
+      <div class="field">
+        <label for="beacons">Beacons</label>
+        <input id="beacons" type="number" min="0" step="1" inputmode="numeric" value="0" autocomplete="off">
+        <span class="hint">Per beacon: 1 x Ø16</span>
+      </div>
+      <div class="field">
+        <label for="lights">Lights</label>
+        <input id="lights" type="number" min="0" step="1" inputmode="numeric" value="0" autocomplete="off">
+        <span class="hint">Per light: 2 x Ø16</span>
+      </div>
+    </div>
+
+    <div class="convention">
+      <label for="convention">Gland sizing convention</label>
+      <select id="convention">
+        <option value="direct" selected>Ø16 entry = M16 gland, Ø20 entry = M20 gland</option>
+        <option value="swapped">Ø16 entry = M20 gland, Ø20 entry = M16 gland</option>
+      </select>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="resetBtn">Reset</button>
+      <button type="button" id="copyBtn">Copy summary</button>
+    </div>
+    <p class="note">Quantities are whole units. The breakdown below shows how each total is built up.</p>
+  </section>
+
+  <section class="card" aria-labelledby="results-heading" aria-live="polite">
+    <h2 id="results-heading">Glands required</h2>
+    <div class="results">
+      <div class="total m16">
+        <div class="name">M16 glands</div>
+        <div class="value" id="m16Total">0</div>
+        <div class="sub" id="m16Sub">from 0 x Ø16 entries</div>
+      </div>
+      <div class="total m20">
+        <div class="name">M20 glands</div>
+        <div class="value" id="m20Total">0</div>
+        <div class="sub" id="m20Sub">from 0 x Ø20 entries</div>
+      </div>
+    </div>
+    <div class="grand">
+      <span>Total glands</span>
+      <strong id="grandTotal">0</strong>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="breakdown-heading">
+    <h2 id="breakdown-heading">Breakdown</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Qty</th>
+          <th scope="col">Ø16 entries</th>
+          <th scope="col">Ø20 entries</th>
+          <th scope="col">M16 glands</th>
+          <th scope="col">M20 glands</th>
+        </tr>
+      </thead>
+      <tbody id="breakdownBody"></tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2">Totals</td>
+          <td id="foot16">0</td>
+          <td id="foot20">0</td>
+          <td id="footM16">0</td>
+          <td id="footM20">0</td>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var ITEMS = [
+    { key: "fans",    label: "Fans",       per16: 2, per20: 1 },
+    { key: "pdts",    label: "PDT plates", per16: 3, per20: 0 },
+    { key: "beacons", label: "Beacons",    per16: 1, per20: 0 },
+    { key: "lights",  label: "Lights",     per16: 2, per20: 0 }
+  ];
+
+  var inputs = {};
+  ITEMS.forEach(function (item) {
+    inputs[item.key] = document.getElementById(item.key);
+  });
+  var convention = document.getElementById("convention");
+  var breakdownBody = document.getElementById("breakdownBody");
+  var copyBtn = document.getElementById("copyBtn");
+
+  function qty(input) {
+    var n = Math.floor(Number(input.value));
+    if (!isFinite(n) || n < 0) { return 0; }
+    return n;
+  }
+
+  function fmt(n) {
+    return n.toLocaleString("en-GB");
+  }
+
+  function calculate() {
+    var direct = convention.value === "direct";
+    var rows = [];
+    var total16 = 0, total20 = 0, totalM16 = 0, totalM20 = 0;
+
+    ITEMS.forEach(function (item) {
+      var q = qty(inputs[item.key]);
+      var e16 = q * item.per16;
+      var e20 = q * item.per20;
+      var m16 = direct ? e16 : e20;
+      var m20 = direct ? e20 : e16;
+      total16 += e16;
+      total20 += e20;
+      totalM16 += m16;
+      totalM20 += m20;
+      rows.push({ label: item.label, qty: q, e16: e16, e20: e20, m16: m16, m20: m20 });
+    });
+
+    document.getElementById("m16Total").textContent = fmt(totalM16);
+    document.getElementById("m20Total").textContent = fmt(totalM20);
+    document.getElementById("grandTotal").textContent = fmt(totalM16 + totalM20);
+
+    document.getElementById("m16Sub").textContent =
+      "from " + fmt(direct ? total16 : total20) + " x " + (direct ? "Ø16" : "Ø20") + " entries";
+    document.getElementById("m20Sub").textContent =
+      "from " + fmt(direct ? total20 : total16) + " x " + (direct ? "Ø20" : "Ø16") + " entries";
+
+    document.getElementById("foot16").textContent = fmt(total16);
+    document.getElementById("foot20").textContent = fmt(total20);
+    document.getElementById("footM16").textContent = fmt(totalM16);
+    document.getElementById("footM20").textContent = fmt(totalM20);
+
+    var html = "";
+    rows.forEach(function (r) {
+      html += "<tr>" +
+        "<td>" + r.label + "</td>" +
+        "<td>" + fmt(r.qty) + "</td>" +
+        "<td>" + fmt(r.e16) + "</td>" +
+        "<td>" + fmt(r.e20) + "</td>" +
+        "<td>" + fmt(r.m16) + "</td>" +
+        "<td>" + fmt(r.m20) + "</td>" +
+        "</tr>";
+    });
+    breakdownBody.innerHTML = html;
+
+    return { m16: totalM16, m20: totalM20, rows: rows };
+  }
+
+  function summaryText(result) {
+    var lines = ["Gland summary", ""];
+    result.rows.forEach(function (r) {
+      lines.push(r.label + ": " + r.qty);
+    });
+    lines.push("");
+    lines.push("M16 glands: " + result.m16);
+    lines.push("M20 glands: " + result.m20);
+    lines.push("Total glands: " + (result.m16 + result.m20));
+    return lines.join("\n");
+  }
+
+  function recalc() {
+    calculate();
+  }
+
+  ITEMS.forEach(function (item) {
+    inputs[item.key].addEventListener("input", recalc);
+    inputs[item.key].addEventListener("change", recalc);
+  });
+  convention.addEventListener("change", recalc);
+
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    ITEMS.forEach(function (item) { inputs[item.key].value = 0; });
+    convention.value = "direct";
+    recalc();
+  });
+
+  copyBtn.addEventListener("click", function () {
+    var text = summaryText(calculate());
+    var done = function () {
+      var original = copyBtn.textContent;
+      copyBtn.textContent = "Copied";
+      setTimeout(function () { copyBtn.textContent = original; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () {
+        window.prompt("Copy summary:", text);
+      });
+    } else {
+      window.prompt("Copy summary:", text);
+    }
+  });
+
+  recalc();
+})();
+</script>
+</body>
+</html>
