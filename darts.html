@@ -28,6 +28,9 @@ h2{margin:0 0 8px;font-size:1rem;color:var(--mut);text-transform:uppercase;lette
 .miss{display:flex;gap:8px;justify-content:center;margin-top:8px}
 #camWrap{position:relative;width:100%;max-width:640px;margin:auto}
 #ov{cursor:crosshair}
+.row label{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap}
+#barrelLen{width:110px;padding:0}
+#barrelVal{min-width:42px;color:var(--acc);font-variant-numeric:tabular-nums}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
 dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radius:10px}
 </style>
@@ -61,6 +64,7 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radi
     <button onclick="startCal()">Calibrate by hand</button>
     <label><input type="checkbox" id="motion" checked> Auto score</label>
     <label>Noise filter <input type="range" id="sens" min="2" max="40" value="12"></label>
+    <label>Barrel length <input type="range" id="barrelLen" min="20" max="100" step="1" value="55"><output id="barrelVal">55 mm</output></label>
     <span id="camMsg" style="color:#f1c40f"></span>
   </div>
   <div id="camWrap"><video id="cam" playsinline muted></video><canvas id="ov"></canvas></div>
@@ -445,7 +449,7 @@ document.getElementById('camWrap').addEventListener('click',ev=>{
 const MASK=new Uint8Array(N*N); let AREA=0, hand=false;
 for(let i=0;i<N*N;i++) if(Math.hypot(i%N-160,((i/N)|0)-160)<160){MASK[i]=1;AREA++}
 const frame=document.createElement('canvas'), fctx=frame.getContext('2d',{willReadFrequently:true});
-document.getElementById('camWrap').insertAdjacentHTML('afterend','<p style="text-align:center">What the scorer sees (red = change)<br><canvas id="dbg" width="320" height="320" style="width:220px"></canvas></p>');
+document.getElementById('camWrap').insertAdjacentHTML('afterend','<p style="text-align:center">What the scorer sees (red = change, cyan = detected dart, amber = predicted steel tip)<br><canvas id="dbg" width="320" height="320" style="width:220px"></canvas></p>');
 function grabFrame(){
   const k=Math.min(1,1280/video.videoWidth);
   frame.width=video.videoWidth*k; frame.height=video.videoHeight*k;
@@ -490,6 +494,7 @@ function diffMask(cur,ref,TH){
 }
 function setEmpty(g){
   emptyB=blur3(g); prevB=emptyB.slice();
+  liveTip=null;liveBlob=null;
   bigSince=0; still=0; hand=false; hasDarts=false; waitClear=false;
 }
 function setEmptyNow(){
@@ -499,11 +504,32 @@ function setEmptyNow(){
   setEmpty(fl.g); camMsg('Empty board captured.');
 }
 
-function show(g,diff){
+let liveTip=null, liveBlob=null;
+function show(g,diff,tip){
   const c=document.getElementById('dbg').getContext('2d'), im=c.createImageData(N,N);
-  for(let i=0;i<N*N;i++){im.data.set([g[i],g[i],g[i],255],i*4)}
+  for(let i=0;i<N*N;i++)im.data.set([g[i],g[i],g[i],255],i*4);
   diff.forEach(i=>im.data.set([255,0,0,255],i*4));
   c.putImageData(im,0,0);
+
+  // Overlay the estimated barrel end and calculated steel tip on the
+  // same rectified image that the detector analyses.
+  if(tip){
+    const xy=p=>({x:160+p.x/1.25,y:160-p.y/1.25});
+    const b=xy(tip.barrel), t=xy(tip), f=xy(tip.flight);
+    c.save();
+    c.lineWidth=2;
+    c.strokeStyle='#00e5ff';
+    c.beginPath();c.moveTo(f.x,f.y);c.lineTo(b.x,b.y);c.stroke();
+    c.strokeStyle='#ffb000';
+    c.beginPath();c.moveTo(b.x,b.y);c.lineTo(t.x,t.y);c.stroke();
+    c.fillStyle='#ffb000';c.beginPath();c.arc(t.x,t.y,5,0,Math.PI*2);c.fill();
+    c.strokeStyle='#fff';c.lineWidth=1;c.stroke();
+    c.fillStyle='#00e5ff';c.beginPath();c.arc(b.x,b.y,3,0,Math.PI*2);c.fill();
+    c.font='bold 11px system-ui';c.lineWidth=3;c.strokeStyle='#000';
+    c.strokeText('TIP',Math.min(N-25,t.x+6),Math.max(12,t.y-6));
+    c.fillStyle='#fff';c.fillText('TIP',Math.min(N-25,t.x+6),Math.max(12,t.y-6));
+    c.restore();
+  }
 }
 function largestBlob(list){
   const set=new Set(list); let best=[];
@@ -515,23 +541,63 @@ function largestBlob(list){
   }
   return best;
 }
-const BARREL_POINT=55; // mm from the visible end of the dart to the steel point
+/*
+ * Tip geometry:
+ * The detected component normally contains the flight, shaft and barrel.
+ * The flight end is wider than the board-facing barrel end. Find the two
+ * endpoint widths along the dart's principal axis, choose the wider end as
+ * the flight end, then extend from the opposite (barrel/point) end AWAY from
+ * the flight by the user-adjustable barrel length.
+ *
+ * Coordinates are in the rectified board plane (millimetres), so this offset
+ * is independent of camera resolution and preview zoom.
+ */
+const barrelLenEl=document.getElementById('barrelLen');
+const barrelValEl=document.getElementById('barrelVal');
+let barrelPoint=Number(localStorage.getItem('dartsBarrelLength'))||55;
+barrelLenEl.value=barrelPoint;
+function updateBarrelLength(){
+  barrelPoint=+barrelLenEl.value;
+  barrelValEl.textContent=barrelPoint+' mm';
+  localStorage.setItem('dartsBarrelLength',String(barrelPoint));
+}
+barrelLenEl.addEventListener('input',updateBarrelLength);
+updateBarrelLength();
+
 function dartTip(blob){
+  if(!blob||blob.length<5)return null;
   const p=blob.map(i=>[(i%N-160)*1.25,(160-((i/N)|0))*1.25]);
   const n=p.length;
   const mx=p.reduce((s,q)=>s+q[0],0)/n, my=p.reduce((s,q)=>s+q[1],0)/n;
-  let xx=0,yy=0,xy=0; p.forEach(([x,y])=>{xx+=(x-mx)**2;yy+=(y-my)**2;xy+=(x-mx)*(y-my)});
+  let xx=0,yy=0,xy=0;
+  p.forEach(([x,y])=>{xx+=(x-mx)**2;yy+=(y-my)**2;xy+=(x-mx)*(y-my)});
   const a=0.5*Math.atan2(2*xy,xx-yy), ux=Math.cos(a), uy=Math.sin(a);
-  const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy,o:-(x-mx)*uy+(y-my)*ux})).sort((i,j)=>i.t-j.t);
-  const len=q[n-1].t-q[0].t;
-  const wp=x=>Math.max(...x.map(i=>i.o))-Math.min(...x.map(i=>i.o));
-  const e=Math.max(3,Math.floor(n*0.08));
-  const A=q.slice(0,e), Z=q.slice(-e);
-  const atStart=wp(A)<wp(Z);          // narrow end = visible tip/front of barrel
-  const end=atStart?q[0]:q[n-1];
-  const sign=atStart?-1:1;
-  const ex=end.x+sign*ux*BARREL_POINT, ey=end.y+sign*uy*BARREL_POINT;
-  return [ex,ey];
+  const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy,o:-(x-mx)*uy+(y-my)*ux}))
+           .sort((i,j)=>i.t-j.t);
+
+  // Measure width in short, robust windows at each end (rather than a
+  // single extreme pixel, which is easily distorted by noise).
+  const e=Math.max(4,Math.min(Math.floor(n*0.16),Math.floor(n/3)));
+  const width=arr=>{
+    const vals=arr.map(v=>v.o);
+    vals.sort((a,b)=>a-b);
+    return vals[Math.floor(vals.length*0.9)]-vals[Math.floor(vals.length*0.1)];
+  };
+  const startWidth=width(q.slice(0,e));
+  const endWidth=width(q.slice(-e));
+  const flightAtStart=startWidth>endWidth;
+  const barrelEnd=flightAtStart?q[q.length-1]:q[0];
+  const sign=flightAtStart?1:-1;
+  const tip={x:barrelEnd.x+sign*ux*barrelPoint,
+             y:barrelEnd.y+sign*uy*barrelPoint};
+  return {
+    x:tip.x,y:tip.y,
+    barrel:{x:barrelEnd.x,y:barrelEnd.y},
+    flight:{x:flightAtStart?q[0].x:q[q.length-1].x,
+            y:flightAtStart?q[0].y:q[q.length-1].y},
+    axis:{x:ux*sign,y:uy*sign},
+    length:barrelPoint
+  };
 }
 function resetMotionRef(){ waitClear=true; hasDarts=false; still=0; hand=false; bigSince=0 }
 function detect(){
@@ -548,7 +614,10 @@ function detect(){
   const moved=diffMask(curB,prevB,TH).length;
   prevB=curB;
   const diff=diffMask(curB,emptyB,TH);
-  show(g,diff);
+  const previewBlob=diff.length>=blobMin?largestBlob(diff):null;
+  liveBlob=previewBlob;
+  liveTip=previewBlob&&previewBlob.length>=blobMin?dartTip(previewBlob):null;
+  show(g,diff,liveTip);
 
   /* Hand in shot, or the camera/tripod has moved: the scene changed but is not moving. */
   if(diff.length>AREA*0.06){
@@ -568,7 +637,7 @@ function detect(){
   if(diff.length<blobMin*0.5){
     if(hasDarts||waitClear){
       if(!waitClear&&S.turn.length&&hasDarts) endTurn();
-      waitClear=false; hasDarts=false;
+      waitClear=false; hasDarts=false;liveTip=null;liveBlob=null;
       S.players.forEach(q=>q.lastDarts=[]); render();
     }
     hand=false; still=0;
@@ -580,13 +649,14 @@ function detect(){
   if(hand){hand=false; return}
   if(S.turn.length>=3) return;
   const bm=dartTip(blob);
+  if(!bm)return;
   const p=S.players[S.cur];
   const known=[...(S.turn||[]),...(p?(p.lastDarts||[]):[])].filter(d=>d.pos);
-  if(known.some(d=>Math.hypot(d.pos.x-bm[0],d.pos.y-bm[1])<22)){ still=0; return }
-  const sc=scoreAt(bm[0],bm[1]);
-  addDart(sc.v,sc.m,sc.label,{x:bm[0],y:bm[1]});
+  if(known.some(d=>Math.hypot(d.pos.x-bm.x,d.pos.y-bm.y)<22)){ still=0; return }
+  const sc=scoreAt(bm.x,bm.y);
+  addDart(sc.v,sc.m,sc.label,{x:bm.x,y:bm.y});
   hasDarts=true; still=0;
-  camMsg('Scored '+sc.label+'. Wrong? Undo, then tap the board.');
+  camMsg('Scored '+sc.label+' (tip estimate, '+barrelPoint+' mm). Wrong? Undo, then tap the board.');
   navigator.vibrate?.(100);
 }
 
@@ -604,6 +674,26 @@ function loop(t){
       [R.obull,R.tIn,R.tOut,R.dIn,R.dOut].forEach(r=>{for(let i=0;i<=72;i++)ctx[i?'lineTo':'moveTo'](...pt(r,i*Math.PI/36))});
       for(let i=0;i<20;i++){const a=(i*18-9)*Math.PI/180;ctx.moveTo(...pt(R.obull,a));ctx.lineTo(...pt(R.dOut,a))}
       ctx.stroke();
+
+      if(liveTip){
+        const imageTip=apply(Hi,liveTip.x,liveTip.y);
+        const imageBarrel=apply(Hi,liveTip.barrel.x,liveTip.barrel.y);
+        const imageFlight=apply(Hi,liveTip.flight.x,liveTip.flight.y);
+        ctx.save();
+        ctx.lineWidth=3/view.z;
+        ctx.strokeStyle='#00e5ff';
+        ctx.beginPath();ctx.moveTo(imageFlight[0],imageFlight[1]);ctx.lineTo(imageBarrel[0],imageBarrel[1]);ctx.stroke();
+        ctx.strokeStyle='#ffb000';
+        ctx.beginPath();ctx.moveTo(imageBarrel[0],imageBarrel[1]);ctx.lineTo(imageTip[0],imageTip[1]);ctx.stroke();
+        ctx.fillStyle='#ffb000';ctx.beginPath();ctx.arc(imageTip[0],imageTip[1],8/view.z,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#fff';ctx.lineWidth=1.5/view.z;ctx.stroke();
+        ctx.fillStyle='#00e5ff';ctx.beginPath();ctx.arc(imageBarrel[0],imageBarrel[1],5/view.z,0,Math.PI*2);ctx.fill();
+        ctx.font=`bold ${15/view.z}px system-ui`;
+        ctx.lineWidth=4/view.z;ctx.strokeStyle='#000';
+        ctx.strokeText('PREDICTED TIP',imageTip[0]+10/view.z,imageTip[1]-10/view.z);
+        ctx.fillStyle='#fff';ctx.fillText('PREDICTED TIP',imageTip[0]+10/view.z,imageTip[1]-10/view.z);
+        ctx.restore();
+      }
       if(motion.checked&&t-lastCheck>120){lastCheck=t; detect()}
     }
   }
