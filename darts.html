@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts Scorer V4</title>
+<title>Darts Scorer V5</title>
 <style>
 :root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -515,27 +515,23 @@ function largestBlob(list){
   }
   return best;
 }
-const TIP_EXT=8;   // px, covers the undetected steel point (1 px = 1.25 mm)
+const BARREL_POINT=55; // mm from the visible end of the dart to the steel point
 function dartTip(blob){
-  const p=blob.map(i=>[i%N,(i/N)|0]), n=p.length;
+  const p=blob.map(i=>[(i%N-160)*1.25,(160-((i/N)|0))*1.25]);
+  const n=p.length;
   const mx=p.reduce((s,q)=>s+q[0],0)/n, my=p.reduce((s,q)=>s+q[1],0)/n;
   let xx=0,yy=0,xy=0; p.forEach(([x,y])=>{xx+=(x-mx)**2;yy+=(y-my)**2;xy+=(x-mx)*(y-my)});
   const a=0.5*Math.atan2(2*xy,xx-yy), ux=Math.cos(a), uy=Math.sin(a);
   const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy,o:-(x-mx)*uy+(y-my)*ux})).sort((i,j)=>i.t-j.t);
-  const len=q[n-1].t-q[0].t, wid=Math.max(...q.map(i=>i.o))-Math.min(...q.map(i=>i.o));
-  let px=mx, py=my;
-  if(len>wid*1.6){
-    const e=Math.max(3,Math.floor(n*0.08)), A=q.slice(0,e), Z=q.slice(-e);
-    const spread=s=>Math.max(...s.map(i=>i.o))-Math.min(...s.map(i=>i.o));
-    const atStart=spread(A)<spread(Z);
-    const end=atStart?q[0]:q[n-1];
-    const dx=atStart?-ux:ux, dy=atStart?-uy:uy;   // flight toward tip
-    px=end.x+dx*TIP_EXT; py=end.y+dy*TIP_EXT;
-  }
-  let bx=(px-160)*1.25, by=(160-py)*1.25;
-  const r=Math.hypot(bx,by);
-  if(r>R.dOut&&r<R.dOut+12){ const k=(R.dOut-1)/r; bx*=k; by*=k; }
-  return [bx,by];
+  const len=q[n-1].t-q[0].t;
+  const wp=x=>Math.max(...x.map(i=>i.o))-Math.min(...x.map(i=>i.o));
+  const e=Math.max(3,Math.floor(n*0.08));
+  const A=q.slice(0,e), Z=q.slice(-e);
+  const atStart=wp(A)<wp(Z);          // narrow end = visible tip/front of barrel
+  const end=atStart?q[0]:q[n-1];
+  const sign=atStart?-1:1;
+  const ex=end.x+sign*ux*BARREL_POINT, ey=end.y+sign*uy*BARREL_POINT;
+  return [ex,ey];
 }
 function resetMotionRef(){ waitClear=true; hasDarts=false; still=0; hand=false; bigSince=0 }
 function detect(){
