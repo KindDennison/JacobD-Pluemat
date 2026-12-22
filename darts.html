@@ -516,6 +516,7 @@ function largestBlob(list){
   return best;
 }
 function dartTip(blob){
+  const TIP_EXT=8;
   const p=blob.map(i=>[i%N,(i/N)|0]), n=p.length;
   const mx=p.reduce((s,q)=>s+q[0],0)/n, my=p.reduce((s,q)=>s+q[1],0)/n;
   let xx=0,yy=0,xy=0; p.forEach(([x,y])=>{xx+=(x-mx)**2;yy+=(y-my)**2;xy+=(x-mx)*(y-my)});
@@ -526,8 +527,15 @@ function dartTip(blob){
   if(len>wid*1.6){
     const e=Math.max(3,Math.floor(n*0.08)), A=q.slice(0,e), Z=q.slice(-e);
     const spread=s=>Math.max(...s.map(i=>i.o))-Math.min(...s.map(i=>i.o));
-    const end=spread(A)<spread(Z)?q[0]:q[n-1]; pt=[end.x,end.y];
+    const narrowA=spread(A)<spread(Z);
+    const end=narrowA?q[0]:q[n-1], dir=narrowA?-1:1;
+    pt=[end.x+dir*ux*TIP_EXT, end.y+dir*uy*TIP_EXT];
   }
+  let bx=(pt[0]-160)*1.25, by=(160-pt[1])*1.25;
+  const r=Math.hypot(bx,by);
+  if(r>R.dOut && r<R.dOut+12){ const k=(R.dOut-1)/r; bx*=k; by*=k; }
+  return [bx,by];
+}
   return [(pt[0]-160)*1.25,(160-pt[1])*1.25];
 }
 function resetMotionRef(){ waitClear=true; hasDarts=false; still=0; hand=false; bigSince=0 }
