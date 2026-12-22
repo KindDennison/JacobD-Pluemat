@@ -23,11 +23,11 @@ h2{margin:0 0 8px;font-size:1rem;color:var(--mut);text-transform:uppercase;lette
 #turn{display:flex;gap:8px;margin:10px 0}
 .dart{flex:1;text-align:center;padding:10px;border-radius:8px;background:#262626;font-size:1.2rem;min-height:2.6em}
 #msg{min-height:1.4em;color:#f1c40f}#co{color:var(--acc)}
-svg{width:100%;max-width:480px;display:block;margin:auto;touch-action:manipulation}
-svg path:hover{opacity:.75;cursor:pointer}
+#board{width:100%;max-width:480px;display:block;margin:auto;touch-action:manipulation}
+#board path:hover{opacity:.75;cursor:pointer}
 .miss{display:flex;gap:8px;justify-content:center;margin-top:8px}
 #camWrap{position:relative;width:100%;max-width:640px;margin:auto}
-#cam,#ov{width:100%;display:block}#ov{position:absolute;inset:0;cursor:crosshair}
+#ov{cursor:crosshair}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
 dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radius:10px}
 </style>
@@ -54,13 +54,13 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radi
   <div class="miss"><button onclick="addDart(0,1,'Miss')">Miss</button><button onclick="addDart(0,1,'Bounce')">Bounce out</button></div>
 </section>
 <section class="panel" style="grid-column:1/-1">
-  <h2>Camera assist (beta)</h2>
-  <p style="color:var(--mut);margin-top:0">Mount the phone facing the board, start the camera and calibrate by tapping the <b>outer edge of the double ring</b> at the centre of the 20, 6, 3 and 11 in that order. After that, tapping a dart on the video scores it, and motion detection will prompt you when a new dart lands.</p>
+  <h2>Camera scoring (beta)</h2>
+  <p style="color:var(--mut);margin-top:0">Mount the phone facing an empty board, 20 at the top, then start the camera. Darts are scored as they land. Pull them out to move to the next player.</p>
   <div class="row">
     <button onclick="startCam()">Start camera</button>
-    <button onclick="startCal()">Calibrate</button>
-    <label><input type="checkbox" id="motion" checked> Motion prompt</label>
-    <label>Sensitivity <input type="range" id="sens" min="2" max="40" value="12"></label>
+    <button onclick="startCal()">Calibrate by hand</button>
+    <label><input type="checkbox" id="motion" checked> Auto score</label>
+    <label>Noise filter <input type="range" id="sens" min="2" max="40" value="12"></label>
     <span id="camMsg" style="color:#f1c40f"></span>
   </div>
   <div id="camWrap"><video id="cam" playsinline muted></video><canvas id="ov"></canvas></div>
@@ -77,13 +77,12 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radi
 /* ---------- Board geometry (mm, from centre) ---------- */
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const R={bull:6.35,obull:15.9,tIn:99,tOut:107,dIn:162,dOut:170};
-function scoreAt(x,y){ // x right, y up, in mm
+function scoreAt(x,y){
   const r=Math.hypot(x,y);
   if(r<=R.bull)return{v:50,m:2,label:'Bull'};
   if(r<=R.obull)return{v:25,m:1,label:'25'};
   if(r>R.dOut)return{v:0,m:1,label:'Miss'};
-  let a=(Math.atan2(x,y)*180/Math.PI+360+9)%360;
-  const n=ORDER[Math.floor(a/18)];
+  const n=ORDER[Math.floor(((Math.atan2(x,y)*180/Math.PI+369)%360)/18)];
   if(r>=R.dIn)return{v:n*2,m:2,label:'D'+n};
   if(r>=R.tIn&&r<=R.tOut)return{v:n*3,m:3,label:'T'+n};
   return{v:n,m:1,label:String(n)};
@@ -91,35 +90,29 @@ function scoreAt(x,y){ // x right, y up, in mm
 
 /* ---------- Draw SVG board ---------- */
 const svg=document.getElementById('board');
-function arc(r1,r2,a1,a2,fill,cb){
-  const p=(r,a)=>[r*Math.sin(a*Math.PI/180),-r*Math.cos(a*Math.PI/180)];
-  const [x1,y1]=p(r2,a1),[x2,y2]=p(r2,a2),[x3,y3]=p(r1,a2),[x4,y4]=p(r1,a1);
-  const el=document.createElementNS('http://www.w3.org/2000/svg','path');
-  el.setAttribute('d',`M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z`);
-  el.setAttribute('fill',fill);el.setAttribute('stroke','#999');el.setAttribute('stroke-width','.6');
-  el.onclick=cb;svg.appendChild(el);
+function node(tag,attrs){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const k in attrs)el.setAttribute(k,attrs[k]);
+  svg.appendChild(el);return el;
 }
-(function draw(){
-  const bg=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  bg.setAttribute('r',198);bg.setAttribute('fill','#000');svg.appendChild(bg);
-  ORDER.forEach((n,i)=>{
-    const a1=i*18-9,a2=a1+18,dark=i%2===0;
-    const base=dark?'#1a1a1a':'#f3e5c0',ring=dark?'#c0392b':'#27ae60';
-    arc(R.obull,R.tIn,a1,a2,base,()=>addDart(n,1,String(n)));
-    arc(R.tIn,R.tOut,a1,a2,ring,()=>addDart(n*3,3,'T'+n));
-    arc(R.tOut,R.dIn,a1,a2,base,()=>addDart(n,1,String(n)));
-    arc(R.dIn,R.dOut,a1,a2,ring,()=>addDart(n*2,2,'D'+n));
-    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
-    const ang=i*18*Math.PI/180;
-    t.setAttribute('x',184*Math.sin(ang));t.setAttribute('y',-184*Math.cos(ang)+6);
-    t.setAttribute('fill','#fff');t.setAttribute('font-size','16');t.setAttribute('text-anchor','middle');
-    t.textContent=n;t.style.pointerEvents='none';svg.appendChild(t);
-  });
-  arc(R.bull,R.obull,0,359.99,'#27ae60',()=>addDart(25,1,'25'));
-  const b=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  b.setAttribute('r',R.bull);b.setAttribute('fill','#c0392b');b.style.cursor='pointer';
-  b.onclick=()=>addDart(50,2,'Bull');svg.appendChild(b);
-})();
+function arc(r1,r2,a1,a2,fill,cb){
+  const p=(r,a)=>`${r*Math.sin(a*Math.PI/180)} ${-r*Math.cos(a*Math.PI/180)}`;
+  node('path',{d:`M${p(r2,a1)}A${r2} ${r2} 0 0 1 ${p(r2,a2)}L${p(r1,a2)}A${r1} ${r1} 0 0 0 ${p(r1,a1)}Z`,fill,stroke:'#999','stroke-width':.6}).onclick=cb;
+}
+node('circle',{r:198,fill:'#000'});
+ORDER.forEach((n,i)=>{
+  const a1=i*18-9,a2=a1+18,dark=i%2===0,base=dark?'#1a1a1a':'#f3e5c0',ring=dark?'#c0392b':'#27ae60';
+  const one=()=>addDart(n,1,String(n));
+  arc(R.obull,R.tIn,a1,a2,base,one);
+  arc(R.tIn,R.tOut,a1,a2,ring,()=>addDart(n*3,3,'T'+n));
+  arc(R.tOut,R.dIn,a1,a2,base,one);
+  arc(R.dIn,R.dOut,a1,a2,ring,()=>addDart(n*2,2,'D'+n));
+  const ang=i*18*Math.PI/180;
+  const t=node('text',{x:184*Math.sin(ang),y:-184*Math.cos(ang)+6,fill:'#fff','font-size':16,'text-anchor':'middle'});
+  t.textContent=n;t.style.pointerEvents='none';
+});
+arc(R.bull,R.obull,0,359.99,'#27ae60',()=>addDart(25,1,'25'));
+node('circle',{r:R.bull,fill:'#c0392b'}).onclick=()=>addDart(50,2,'Bull');
 
 /* ---------- Game state ---------- */
 let S=load()||{names:['Player 1','Player 2'],start:501,dbl:true,players:[],cur:0,turn:[],history:[]};
@@ -128,29 +121,28 @@ function load(){try{return JSON.parse(localStorage.getItem('darts'))}catch(e){re
 function newGame(){
   S.start=+startSel.value;S.dbl=dblOut.checked;
   S.players=S.names.map(n=>({name:n,rem:S.start,darts:0,scored:0,legs:0,last:''}));
-  S.cur=0;S.turn=[];S.history=[];msg('');render();
+  S.cur=0;S.turn=[];S.history=[];msg('');save();render();
 }
 function msg(t){document.getElementById('msg').textContent=t}
+const total=()=>S.turn.reduce((a,d)=>a+d.v,0);
 function addDart(v,m,label){
   if(!S.players.length)newGame();
-  if(S.turn.length>=3){msg('Three darts thrown, press Next player.');return}
+  if(S.turn.length>=3||S.turn.some(d=>d.bust)){msg('Turn over, press Next player.');return}
   const p=S.players[S.cur];
-  const before=p.rem-S.turn.reduce((a,d)=>a+d.v,0);
-  const after=before-v;
+  const after=p.rem-total()-v;
   S.turn.push({v,m,label});
   const bust=after<0||(S.dbl&&after===1)||(after===0&&S.dbl&&m!==2);
   if(bust){msg(p.name+' BUST');S.turn.forEach(d=>d.bust=true);render();setTimeout(()=>endTurn(true),900);return}
   if(after===0){
-    p.darts+=S.turn.length;p.scored+=S.turn.reduce((a,d)=>a+d.v,0);p.legs++;
+    p.darts+=S.turn.length;p.scored+=total();p.legs++;
     msg(`${p.name} wins the leg on ${label}!`);
-    S.players.forEach(q=>q.rem=S.start);S.turn=[];S.history=[];save();render();return;
+    S.players.forEach(q=>q.rem=S.start);S.turn=[];S.history=[];waitClear=true;save();render();return;
   }
-  render();if(S.turn.length===3)msg('Press Next player (or Undo).');
+  render();if(S.turn.length===3)msg('Pull your darts, or press Next player.');
 }
 function endTurn(bust){
   if(!S.players.length)return;
-  const p=S.players[S.cur];
-  const tot=S.turn.reduce((a,d)=>a+d.v,0);
+  const p=S.players[S.cur],tot=total();
   S.history.push({cur:S.cur,turn:S.turn.slice(),rem:p.rem,darts:p.darts,scored:p.scored,last:p.last});
   p.darts+=3;
   if(!bust&&!S.turn.some(d=>d.bust)){p.rem-=tot;p.scored+=tot;p.last=String(tot)}else p.last='Bust';
@@ -160,17 +152,17 @@ function endTurn(bust){
 function undo(){
   if(S.turn.length){S.turn.pop();S.turn.forEach(d=>delete d.bust);msg('');render();return}
   const h=S.history.pop();if(!h)return;
-  S.cur=h.cur;const p=S.players[h.cur];
-  Object.assign(p,{rem:h.rem,darts:h.darts,scored:h.scored,last:h.last});
+  S.cur=h.cur;
+  Object.assign(S.players[h.cur],{rem:h.rem,darts:h.darts,scored:h.scored,last:h.last});
   S.turn=h.turn;S.turn.forEach(d=>delete d.bust);save();render();
 }
 
 /* ---------- Checkout suggestion ---------- */
-const DARTS=(()=>{const a=[];for(let n=20;n>=1;n--){a.push({v:n*3,m:3,l:'T'+n})}
+const DARTS=(()=>{const a=[];for(let n=20;n>=1;n--)a.push({v:n*3,m:3,l:'T'+n});
   a.push({v:50,m:2,l:'Bull'},{v:25,m:1,l:'25'});
-  for(let n=20;n>=1;n--){a.push({v:n*2,m:2,l:'D'+n});a.push({v:n,m:1,l:String(n)})}return a})();
+  for(let n=20;n>=1;n--)a.push({v:n*2,m:2,l:'D'+n},{v:n,m:1,l:String(n)});return a})();
 function checkout(rem,left){
-  if(rem>170||rem<2&&S.dbl)return null;
+  if(rem>170||left<1||(rem<2&&S.dbl))return null;
   const fin=d=>!S.dbl||d.m===2;
   for(const d of DARTS)if(d.v===rem&&fin(d))return[d.l];
   if(left<2)return null;
@@ -183,8 +175,9 @@ function checkout(rem,left){
 /* ---------- Render ---------- */
 function render(){
   const box=document.getElementById('players');box.innerHTML='';
+  const bust=S.turn.some(d=>d.bust);
   S.players.forEach((p,i)=>{
-    let rem=p.rem;if(i===S.cur&&!S.turn.some(d=>d.bust))rem-=S.turn.reduce((a,d)=>a+d.v,0);
+    const rem=p.rem-(i===S.cur&&!bust?total():0);
     const avg=p.darts?(p.scored/p.darts*3).toFixed(1):'-';
     const el=document.createElement('div');el.className='pl'+(i===S.cur?' on':'');
     el.innerHTML=`<div><b>${esc(p.name)}</b> <small>Legs ${p.legs}</small></div><div class="rem">${rem}</div>
@@ -193,84 +186,248 @@ function render(){
   });
   document.querySelectorAll('.dart').forEach((d,i)=>{const t=S.turn[i];
     d.textContent=t?t.label:'';d.style.color=t&&t.bust?'var(--red)':''});
-  const p=S.players[S.cur];let co='';
-  if(p){const r=p.rem-S.turn.reduce((a,d)=>a+d.v,0);const c=checkout(r,3-S.turn.length);if(c)co='Checkout: '+c.join(' \u00b7 ')}
-  document.getElementById('co').textContent=co;
+  const p=S.players[S.cur],c=p&&checkout(p.rem-total(),3-S.turn.length);
+  document.getElementById('co').textContent=c?'Checkout: '+c.join(' \u00b7 '):'';
 }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function openSetup(){names.value=S.names.join('\n');setup.showModal()}
 function saveSetup(){const n=names.value.split('\n').map(s=>s.trim()).filter(Boolean);
   if(n.length){S.names=n;setup.close();newGame()}}
 
-/* ---------- Camera + homography calibration ---------- */
+/* ---------- Camera ---------- */
 const video=document.getElementById('cam'),ov=document.getElementById('ov'),ctx=ov.getContext('2d');
 const camMsg=t=>document.getElementById('camMsg').textContent=t;
-let H=JSON.parse(localStorage.getItem('dartsH')||'null'),calPts=null,armed=false,frozen=false;
-const CAL_BOARD=[[0,170],[170,0],[0,-170],[-170,0]]; // 20, 6, 3, 11 outer double edge
-async function startCam(){
-  try{
-    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});
-    video.srcObject=st;await video.play();
-    ov.width=video.videoWidth;ov.height=video.videoHeight;
-    if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{});
-    camMsg(H?'Calibration loaded. Tap darts to score.':'Now press Calibrate.');requestAnimationFrame(loop);
-  }catch(e){camMsg('Camera error: '+e.message+' (page must be served over HTTPS)')}
-}
-function startCal(){if(!video.srcObject)return camMsg('Start the camera first.');calPts=[];frozen=false;camMsg('Tap outer double edge at 20 (top).')}
-function solveH(src,dst){ // maps src->dst, 4 point DLT
-  const A=[],b=[];
-  for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];
-    A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
-  for(let c=0;c<8;c++){let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;
-    [A[c],A[m]]=[A[m],A[c]];[b[c],b[m]]=[b[m],b[c]];
-    for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
-  return[...b.map((v,i)=>v/A[i][i]),1];
+let H=JSON.parse(localStorage.getItem('dartsH')||'null'),calPts=null,ref=null,moving=false;
+const CAL_BOARD=[[0,170],[170,0],[0,-170],[-170,0]]; // 20, 6, 3, 11
+function startCal(){
+  if(!video.srcObject)return camMsg('Start the camera first.');
+  clearInterval(calTimer);calPts=[];camMsg('Tap the outer double edge at 20.');
 }
 const apply=(h,x,y)=>{const w=h[6]*x+h[7]*y+h[8];return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]};
 function invH(h){const[a,b,c,d,e,f,g,k,i]=h;const A=e*i-f*k,B=-(d*i-f*g),C=d*k-e*g;
   const det=a*A+b*B+c*C;return[A,-(b*i-c*k),b*f-c*e,B,a*i-c*g,-(a*f-c*d),C,-(a*k-b*g),a*e-b*d].map(v=>v/det)}
-ov.addEventListener('click',ev=>{
-  const r=ov.getBoundingClientRect();const x=(ev.clientX-r.left)*ov.width/r.width,y=(ev.clientY-r.top)*ov.height/r.height;
-  if(calPts){calPts.push([x,y]);const nx=['6 (right)','3 (bottom)','11 (left)'];
-    if(calPts.length<4)camMsg('Tap outer double edge at '+nx[calPts.length-1]+'.');
-    else{H=solveH(calPts,CAL_BOARD);localStorage.setItem('dartsH',JSON.stringify(H));calPts=null;camMsg('Calibrated. Check the overlay lines up, then tap darts to score.');resetMotionRef()}
-    return}
-  if(!H)return camMsg('Calibrate first.');
-  const[bx,by]=apply(H,x,y);const s=scoreAt(bx,by);addDart(s.v,s.m,s.label);
-  camMsg('Scored '+s.label);frozen=false;
-});
-function drawOverlay(){
-  ctx.clearRect(0,0,ov.width,ov.height);
-  if(calPts){ctx.fillStyle='#ff0';calPts.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill()})}
-  if(!H||calPts)return;const Hi=invH(H);
-  ctx.strokeStyle='rgba(0,255,120,.7)';ctx.lineWidth=2;
-  [R.obull,R.tIn,R.tOut,R.dIn,R.dOut].forEach(r=>{ctx.beginPath();
-    for(let a=0;a<=360;a+=5){const[x,y]=apply(Hi,r*Math.sin(a*Math.PI/180),r*Math.cos(a*Math.PI/180));a?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()});
-  for(let i=0;i<20;i++){const a=(i*18-9)*Math.PI/180;const[x1,y1]=apply(Hi,R.obull*Math.sin(a),R.obull*Math.cos(a)),[x2,y2]=apply(Hi,R.dOut*Math.sin(a),R.dOut*Math.cos(a));
-    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
-  if(frozen){ctx.fillStyle='rgba(241,196,15,.9)';ctx.font='bold 32px system-ui';ctx.fillText('Dart detected: tap it',20,44)}
+
+let view={z:1,x:0,y:0}, roi=null, empty=null, prevG=null, waitClear=false,
+    still=0, bigMove=false, calTimer=null, lastCheck=0;
+const N=320;
+const work=document.createElement('canvas'), wctx=work.getContext('2d',{willReadFrequently:true});
+
+video.style.cssText='position:absolute;width:1px;height:1px;opacity:0';
+ov.style.cssText='position:static;display:block;width:100%';
+
+document.getElementById('camWrap').insertAdjacentHTML('beforebegin',
+ `<div class="row"><button onclick="autoCal()">Auto calibrate</button>
+  <label>Zoom <input type="range" id="zoom" min="1" max="4" step="0.05" value="1"></label>
+  <button onclick="centreBoard()">Centre board</button></div>`);
+const zoomEl=document.getElementById('zoom');
+zoomEl.oninput=()=>view.z=+zoomEl.value;
+
+async function startCam(){
+  try{
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}},audio:false});
+    await video.play();
+    ov.width=video.videoWidth; ov.height=video.videoHeight;
+    view={z:1,x:ov.width/2,y:ov.height/2};
+    navigator.wakeLock?.request('screen').catch(()=>{});
+    requestAnimationFrame(loop);
+    let tries=0; camMsg('Looking for the board (keep it empty)...');
+    clearInterval(calTimer);
+    calTimer=setInterval(()=>{ if(autoCal()||++tries>=10) clearInterval(calTimer); },1000);
+  }catch(e){camMsg('Camera error: '+e.message)}
 }
-/* simple frame differencing to prompt when a dart lands */
-const small=document.createElement('canvas');small.width=80;small.height=60;const sctx=small.getContext('2d',{willReadFrequently:true});
-let ref=null,prev=null,stillFrames=0,moving=false;
-function resetMotionRef(){ref=null;frozen=false}
-function grab(){sctx.drawImage(video,0,0,80,60);const d=sctx.getImageData(0,0,80,60).data,g=new Uint8Array(4800);
-  for(let i=0;i<4800;i++)g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;return g}
-const diff=(a,b,t)=>{let c=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>t)c++;return c/a.length*100};
-let lastT=0;
+
+/* ---- Calibration: find the double ring by its red/green colour ---- */
+function findRing(){
+  const W=960, Ht=Math.round(W*video.videoHeight/video.videoWidth);
+  work.width=W; work.height=Ht; wctx.drawImage(video,0,0,W,Ht);
+  const d=wctx.getImageData(0,0,W,Ht).data, col=new Uint8Array(W*Ht), fat=new Uint8Array(W*Ht);
+  for(let i=0;i<W*Ht;i++){
+    const r=d[i*4],g=d[i*4+1],b=d[i*4+2],mx=Math.max(r,g,b),c=mx-Math.min(r,g,b);
+    if(mx<50||c<mx*0.4) continue;
+    let h=mx===r?(g-b)/c:mx===g?2+(b-r)/c:4+(r-g)/c; h=(h*60+360)%360;
+    col[i]=(h<18||h>335)?1:(h>75&&h<190)?2:0;
+    if(col[i]) for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const j=i+y*W+x; if(j>=0&&j<W*Ht)fat[j]=1}
+  }
+  let best=null;
+  for(let s=0;s<W*Ht;s++){
+    if(fat[s]!==1) continue;
+    const stack=[s], px=[]; fat[s]=2; let x0=W,x1=0,y0=Ht,y1=0;
+    while(stack.length){
+      const i=stack.pop(), x=i%W, y=(i/W)|0;
+      if(col[i]){px.push(i); x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+      for(const j of [i-1,i+1,i-W,i+W]) if(fat[j]===1){fat[j]=2;stack.push(j)}
+    }
+    const w=x1-x0,h=y1-y0,area=w*h;
+    if(px.length>500&&w/h>0.5&&w/h<2&&(!best||area>best.area)) best={px,area,cx:(x0+x1)/2,cy:(y0+y1)/2};
+  }
+  if(!best) return null;
+  const B=720, max=new Array(B).fill(0), votes=[...Array(B)].map(()=>[0,0,0]);
+  const polar=i=>{const dx=i%W-best.cx, dy=((i/W)|0)-best.cy;
+    return [Math.floor(((Math.atan2(dx,-dy)/(2*Math.PI)+1)%1)*B)%B, Math.hypot(dx,dy)]};
+  best.px.forEach(i=>{const[k,r]=polar(i); max[k]=Math.max(max[k],r)});
+  best.px.forEach(i=>{const[k,r]=polar(i); if(r>max[k]-5) votes[k][col[i]]++});
+  const c=votes.map((_,k)=>{let red=0,green=0; for(let o=-3;o<=3;o++){const v=votes[(k+o+B)%B];red+=v[1];green+=v[2]} return red>green?1:2});
+  const edges=[]; for(let k=0;k<B;k++) if(c[k]!==c[(k+B-1)%B]) edges.push(k);
+  if(edges.length!==20) return null;
+  // the red segment pointing most nearly upwards is the 20
+  let top=-1, bestA=99;
+  edges.forEach((k,j)=>{ const next=edges[(j+1)%20], mid=(k+((next-k+B)%B)/2)%B;
+    const off=Math.min(mid,B-mid); if(c[k]===1&&off<bestA){bestA=off;top=(j+1)%20} });
+  const scale=video.videoWidth/W;
+  return [...Array(20)].map((_,n)=>{
+    const k=edges[(top+n)%20], a=k/B*2*Math.PI, r=(max[k]+max[(k+B-1)%B])/2, t=(9+18*n)*Math.PI/180;
+    return {img:[(best.cx+r*Math.sin(a))*scale,(best.cy-r*Math.cos(a))*scale], brd:[170*Math.sin(t),170*Math.cos(t)]};
+  });
+}
+function fit(pts){ // least-squares homography, image -> board mm
+  const sx=video.videoWidth, sy=video.videoHeight, M=[...Array(8)].map(()=>new Array(9).fill(0));
+  for(const {img,brd} of pts){
+    const x=img[0]/sx,y=img[1]/sy,u=brd[0]/170,v=brd[1]/170;
+    for(const [row,t] of [[[x,y,1,0,0,0,-u*x,-u*y],u],[[0,0,0,x,y,1,-v*x,-v*y],v]])
+      for(let i=0;i<8;i++){for(let j=0;j<8;j++)M[i][j]+=row[i]*row[j]; M[i][8]+=row[i]*t}
+  }
+  for(let c=0;c<8;c++){ let m=c; for(let r=c+1;r<8;r++) if(Math.abs(M[r][c])>Math.abs(M[m][c])) m=r;
+    [M[c],M[m]]=[M[m],M[c]];
+    for(let r=0;r<8;r++) if(r!==c){const f=M[r][c]/M[c][c]; for(let k=c;k<9;k++) M[r][k]-=f*M[c][k]} }
+  const h=M.map((r,i)=>r[8]/r[i]);
+  return [h[0]*170/sx,h[1]*170/sy,h[2]*170,h[3]*170/sx,h[4]*170/sy,h[5]*170,h[6]/sx,h[7]/sy,1];
+}
+function autoCal(){
+  if(!video.videoWidth){camMsg('Start the camera first.');return false}
+  const pts=findRing();
+  if(pts){
+    const h=fit(pts);
+    const err=pts.reduce((s,p)=>{const q=apply(h,...p.img);return s+Math.hypot(q[0]-p.brd[0],q[1]-p.brd[1])},0)/20;
+    if(err<6){ calibrated(h); camMsg('Calibrated automatically. Check the green lines match the board.'); return true }
+  }
+  camMsg('Board not found. Improve the light, fit the whole board in, or use Calibrate.');
+  return false;
+}
+function calibrated(h){
+  H=h; calPts=null; localStorage.setItem('dartsH',JSON.stringify(H));
+  roi=null; empty=null; prevG=null; waitClear=false; centreBoard();
+}
+
+/* ---- Zoom ---- */
+function boardBox(){
+  const Hi=invH(H), p=[...Array(36)].map((_,i)=>apply(Hi,200*Math.sin(i*Math.PI/18),200*Math.cos(i*Math.PI/18)));
+  const xs=p.map(q=>q[0]), ys=p.map(q=>q[1]);
+  return {c:apply(Hi,0,0), w:Math.max(...xs)-Math.min(...xs), h:Math.max(...ys)-Math.min(...ys)};
+}
+function centreBoard(){
+  if(!H) return;
+  const b=boardBox();
+  view={x:b.c[0], y:b.c[1], z:Math.max(1,Math.min(4,ov.width/b.w,ov.height/b.h))};
+  zoomEl.value=view.z;
+}
+function crop(){
+  const w=ov.width/view.z, h=ov.height/view.z;
+  return {w,h,x:Math.max(0,Math.min(ov.width-w,view.x-w/2)), y:Math.max(0,Math.min(ov.height-h,view.y-h/2))};
+}
+
+/* ---- Taps (replaces the old handler) ---- */
+document.getElementById('camWrap').addEventListener('click',ev=>{
+  ev.stopPropagation();
+  const r=ov.getBoundingClientRect(), k=crop();
+  const x=k.x+(ev.clientX-r.left)/r.width*k.w, y=k.y+(ev.clientY-r.top)/r.height*k.h;
+  if(calPts){
+    calPts.push([x,y]);
+    if(calPts.length<4) return camMsg('Tap outer double edge at '+['6','3','11'][calPts.length-1]+'.');
+    clearInterval(calTimer);
+    calibrated(fit(calPts.map((p,i)=>({img:p,brd:CAL_BOARD[i]})))); return camMsg('Calibrated.');
+  }
+  if(!H) return camMsg('Calibrate first.');
+  const s=scoreAt(...apply(H,x,y)); addDart(s.v,s.m,s.label);
+},true);
+
+/* ---- Automatic dart detection ---- */
+function setupRoi(){
+  const b=boardBox(), side=Math.max(b.w,b.h);
+  roi={x:b.c[0]-side/2, y:b.c[1]-side/2, s:side/N, mask:new Uint8Array(N*N), area:0};
+  for(let i=0;i<N*N;i++){
+    const p=apply(H,roi.x+(i%N)*roi.s, roi.y+((i/N)|0)*roi.s);
+    if(Math.hypot(...p)<200){roi.mask[i]=1; roi.area++}
+  }
+}
+function grab(){
+  work.width=work.height=N;
+  wctx.drawImage(video,-roi.x/roi.s,-roi.y/roi.s,video.videoWidth/roi.s,video.videoHeight/roi.s);
+  const d=wctx.getImageData(0,0,N,N).data, g=new Uint8Array(N*N);
+  for(let i=0;i<N*N;i++) g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;
+  return g;
+}
+function changed(a,b){ const out=[]; for(let i=0;i<N*N;i++) if(roi.mask[i]&&Math.abs(a[i]-b[i])>28) out.push(i); return out }
+function largestBlob(list){
+  const set=new Set(list); let best=[];
+  for(const s of list){
+    if(!set.delete(s)) continue;
+    const blob=[s];
+    for(let n=0;n<blob.length;n++) for(const o of [-1,1,-N,N,-2,2,-2*N,2*N]) if(set.delete(blob[n]+o)) blob.push(blob[n]+o);
+    if(blob.length>best.length) best=blob;
+  }
+  return best;
+}
+function dartTip(blob){
+  const p=blob.map(i=>[i%N,(i/N)|0]), n=p.length;
+  const mx=p.reduce((s,q)=>s+q[0],0)/n, my=p.reduce((s,q)=>s+q[1],0)/n;
+  let xx=0,yy=0,xy=0; p.forEach(([x,y])=>{xx+=(x-mx)**2;yy+=(y-my)**2;xy+=(x-mx)*(y-my)});
+  const a=0.5*Math.atan2(2*xy,xx-yy), ux=Math.cos(a), uy=Math.sin(a);
+  const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy,o:-(x-mx)*uy+(y-my)*ux})).sort((i,j)=>i.t-j.t);
+  const len=q[n-1].t-q[0].t, wid=Math.max(...q.map(i=>i.o))-Math.min(...q.map(i=>i.o));
+  let pt=[mx,my];
+  if(len>wid*1.6){ // long shape: the tip is the thinner end
+    const e=Math.max(3,Math.floor(n*0.08)), A=q.slice(0,e), Z=q.slice(-e);
+    const spread=s=>Math.max(...s.map(i=>i.o))-Math.min(...s.map(i=>i.o));
+    const end=spread(A)<spread(Z)?q[0]:q[n-1]; pt=[end.x,end.y];
+  }
+  return [roi.x+pt[0]*roi.s, roi.y+pt[1]*roi.s];
+}
+function detect(){
+  if(!roi) setupRoi();
+  const g=grab(), min=+document.getElementById('sens').value*10;
+  if(!empty){empty=ref=prevG=g; return}
+  const step=changed(g,prevG).length; prevG=g;
+  if(step>min/3){moving=true; still=0; if(step>roi.area*0.08) bigMove=true; return}
+  if(++still<4) return;
+  const isClear=changed(g,empty).length<min;
+  if(waitClear){ if(isClear){waitClear=false; empty=ref=g} moving=bigMove=false; return }
+  if(!moving) return;
+  if(isClear){ // darts pulled out: move to next player
+    if(bigMove&&S.turn.length){endTurn(); waitClear=false}
+    empty=ref=g;
+  }else{
+    const blob=largestBlob(changed(g,ref));
+    if(!bigMove&&blob.length>=min&&blob.length<roi.area*0.08&&S.turn.length<3){
+      const s=scoreAt(...apply(H,...dartTip(blob)));
+      addDart(s.v,s.m,s.label); camMsg('Scored '+s.label+'. Wrong? Undo, then tap the dart.');
+      navigator.vibrate?.(100);
+    }
+    ref=g;
+  }
+  moving=bigMove=false;
+}
+function resetMotionRef(){ waitClear=true }
+
+/* ---- Draw ---- */
 function loop(t){
   if(video.readyState>=2){
-    if(motion.checked&&H&&!calPts&&t-lastT>150){lastT=t;const g=grab(),sens=+document.getElementById('sens').value;
-      if(!ref)ref=g;
-      if(prev){const dPrev=diff(g,prev,25);
-        if(dPrev>sens/4){moving=true;stillFrames=0}else stillFrames++;
-        if(moving&&stillFrames>=4){moving=false;const changed=diff(g,ref,30);
-          if(changed>0.2&&changed<sens){frozen=true;if(navigator.vibrate)navigator.vibrate(100)}
-          ref=g}}
-      prev=g}
-    drawOverlay()}
+    const k=crop();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.drawImage(video,k.x,k.y,k.w,k.h,0,0,ov.width,ov.height);
+    ctx.setTransform(view.z,0,0,view.z,-k.x*view.z,-k.y*view.z);
+    if(calPts){ctx.fillStyle='#ff0';calPts.forEach(p=>ctx.fillRect(p[0]-4,p[1]-4,8,8))}
+    else if(H){
+      const Hi=invH(H), pt=(r,a)=>apply(Hi,r*Math.sin(a),r*Math.cos(a));
+      ctx.strokeStyle='rgba(0,255,120,.7)'; ctx.lineWidth=2/view.z; ctx.beginPath();
+      [R.obull,R.tIn,R.tOut,R.dIn,R.dOut].forEach(r=>{for(let i=0;i<=72;i++)ctx[i?'lineTo':'moveTo'](...pt(r,i*Math.PI/36))});
+      for(let i=0;i<20;i++){const a=(i*18-9)*Math.PI/180;ctx.moveTo(...pt(R.obull,a));ctx.lineTo(...pt(R.dOut,a))}
+      ctx.stroke();
+      if(motion.checked&&t-lastCheck>120){lastCheck=t; detect()}
+    }
+  }
   requestAnimationFrame(loop);
 }
+
 startSel.value=S.start;dblOut.checked=S.dbl;if(!S.players.length)newGame();else render();
 </script>
 </body>
