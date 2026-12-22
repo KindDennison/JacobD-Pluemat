@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts Scorer V6</title>
+<title>Darts Scorer V7</title>
 <style>
 :root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -449,7 +449,7 @@ document.getElementById('camWrap').addEventListener('click',ev=>{
 const MASK=new Uint8Array(N*N); let AREA=0, hand=false;
 for(let i=0;i<N*N;i++) if(Math.hypot(i%N-160,((i/N)|0)-160)<160){MASK[i]=1;AREA++}
 const frame=document.createElement('canvas'), fctx=frame.getContext('2d',{willReadFrequently:true});
-document.getElementById('camWrap').insertAdjacentHTML('afterend','<p style="text-align:center">What the scorer sees (red = change, cyan = detected dart, amber = predicted steel tip)<br><canvas id="dbg" width="320" height="320" style="width:220px"></canvas></p>');
+document.getElementById('camWrap').insertAdjacentHTML('afterend','<p style="text-align:center">What the scorer sees (red = change, cyan = detected dart axis, amber = predicted tip)<br><canvas id="dbg" width="320" height="320" style="width:220px"></canvas></p>');
 function grabFrame(){
   const k=Math.min(1,1280/video.videoWidth);
   frame.width=video.videoWidth*k; frame.height=video.videoHeight*k;
@@ -511,7 +511,7 @@ function show(g,diff,tip){
   diff.forEach(i=>im.data.set([255,0,0,255],i*4));
   c.putImageData(im,0,0);
 
-  // Overlay the estimated barrel end and calculated steel tip on the
+  // Overlay the detected dart endpoint and calculated tip on the
   // same rectified image that the detector analyses.
   if(tip){
     const xy=p=>({x:160+p.x/1.25,y:160-p.y/1.25});
@@ -575,26 +575,24 @@ function dartTip(blob){
   const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy,o:-(x-mx)*uy+(y-my)*ux}))
            .sort((i,j)=>i.t-j.t);
 
-  // Measure width in short, robust windows at each end (rather than a
-  // single extreme pixel, which is easily distorted by noise).
-  const e=Math.max(4,Math.min(Math.floor(n*0.16),Math.floor(n/3)));
-  const width=arr=>{
-    const vals=arr.map(v=>v.o);
-    vals.sort((a,b)=>a-b);
-    return vals[Math.floor(vals.length*0.9)]-vals[Math.floor(vals.length*0.1)];
-  };
-  const startWidth=width(q.slice(0,e));
-  const endWidth=width(q.slice(-e));
-  const flightAtStart=startWidth>endWidth;
-  const barrelEnd=flightAtStart?q[q.length-1]:q[0];
-  const sign=flightAtStart?1:-1;
-  const tip={x:barrelEnd.x+sign*ux*barrelPoint,
-             y:barrelEnd.y+sign*uy*barrelPoint};
+  // Restore the original endpoint-width measurement to avoid the broader
+  // percentile window introduced in V6, which made noisy blobs less stable.
+  const width=arr=>Math.max(...arr.map(v=>v.o))-Math.min(...arr.map(v=>v.o));
+  const e=Math.max(3,Math.floor(n*0.08));
+  const startIsNarrow=width(q.slice(0,e))<width(q.slice(-e));
+
+  // V5/V6 projected from the narrow end. Your camera test shows that end is
+  // the flight-side end in this view. Reverse the endpoint: start at the
+  // opposite end and project outward from there to estimate the board tip.
+  const end=startIsNarrow?q[n-1]:q[0];
+  const sign=startIsNarrow?1:-1;
+  const tip={x:end.x+sign*ux*barrelPoint,
+             y:end.y+sign*uy*barrelPoint};
+  const other=startIsNarrow?q[0]:q[n-1];
   return {
     x:tip.x,y:tip.y,
-    barrel:{x:barrelEnd.x,y:barrelEnd.y},
-    flight:{x:flightAtStart?q[0].x:q[q.length-1].x,
-            y:flightAtStart?q[0].y:q[q.length-1].y},
+    barrel:{x:end.x,y:end.y},
+    flight:{x:other.x,y:other.y},
     axis:{x:ux*sign,y:uy*sign},
     length:barrelPoint
   };
