@@ -35,7 +35,7 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radi
 <body>
 <header>
   <h1>Darts Scorer</h1>
-  <select id="startSel"><option>501</option><option>301</option><option>701</option><option>170</option></select>
+  <select id="startSel"><option>501</option><option>301</option><option>701</option><option>170</option><option value="g">Gotcha 301</option></select>
   <label><input type="checkbox" id="dblOut" checked> Double out</label>
   <button onclick="openSetup()">Players</button>
   <button class="pri" onclick="newGame()">New game</button>
@@ -119,7 +119,7 @@ let S=load()||{names:['Player 1','Player 2'],start:501,dbl:true,players:[],cur:0
 function save(){localStorage.setItem('darts',JSON.stringify(S))}
 function load(){try{return JSON.parse(localStorage.getItem('darts'))}catch(e){return null}}
 function newGame(){
-  S.start=+startSel.value;S.dbl=dblOut.checked;
+  S.gotcha=startSel.value==='g';S.start=S.gotcha?301:+startSel.value;S.dbl=!S.gotcha&&dblOut.checked;
   S.players=S.names.map(n=>({name:n,rem:S.start,darts:0,scored:0,legs:0,last:''}));
   S.cur=0;S.turn=[];S.history=[];msg('');save();render();
 }
@@ -138,7 +138,12 @@ function addDart(v,m,label){
     msg(`${p.name} wins the leg on ${label}!`);
     S.players.forEach(q=>q.rem=S.start);S.turn=[];S.history=[];waitClear=true;save();render();return;
   }
-  render();if(S.turn.length===3)msg('Pull your darts, or press Next player.');
+  if(S.gotcha){
+    const d=S.turn[S.turn.length-1],hit=[];
+    S.players.forEach((q,i)=>{if(i!==S.cur&&q.rem<S.start&&q.rem===after){hit.push([i,q.rem]);q.rem=S.start}});
+    if(hit.length){d.hit=hit;msg('GOTCHA! '+hit.map(h=>S.players[h[0]].name).join(', ')+' back to 0');save()}
+  }
+  render();if(S.turn.length===3&&!S.turn[2].hit)msg('Pull your darts, or press Next player.');
 }
 function endTurn(bust){
   if(!S.players.length)return;
@@ -150,7 +155,7 @@ function endTurn(bust){
   if(bust!==true)msg('');save();render();resetMotionRef();
 }
 function undo(){
-  if(S.turn.length){S.turn.pop();S.turn.forEach(d=>delete d.bust);msg('');render();return}
+  if(S.turn.length){const d=S.turn.pop();(d.hit||[]).forEach(([i,r])=>S.players[i].rem=r);S.turn.forEach(d=>delete d.bust);msg('');render();return}
   const h=S.history.pop();if(!h)return;
   S.cur=h.cur;
   Object.assign(S.players[h.cur],{rem:h.rem,darts:h.darts,scored:h.scored,last:h.last});
@@ -180,14 +185,14 @@ function render(){
     const rem=p.rem-(i===S.cur&&!bust?total():0);
     const avg=p.darts?(p.scored/p.darts*3).toFixed(1):'-';
     const el=document.createElement('div');el.className='pl'+(i===S.cur?' on':'');
-    el.innerHTML=`<div><b>${esc(p.name)}</b> <small>Legs ${p.legs}</small></div><div class="rem">${rem}</div>
+    el.innerHTML=`<div><b>${esc(p.name)}</b> <small>Legs ${p.legs}</small></div><div class="rem">${S.gotcha?S.start-rem:rem}</div>
       <div><small>Avg ${avg} &middot; Last ${p.last||'-'}</small></div>`;
     box.appendChild(el);if(i===S.cur)el.scrollIntoView({block:'nearest'});
   });
   document.querySelectorAll('.dart').forEach((d,i)=>{const t=S.turn[i];
     d.textContent=t?t.label:'';d.style.color=t&&t.bust?'var(--red)':''});
   const p=S.players[S.cur],c=p&&checkout(p.rem-total(),3-S.turn.length);
-  document.getElementById('co').textContent=c?'Checkout: '+c.join(' \u00b7 '):'';
+  document.getElementById('co').textContent=c?(S.gotcha?'To finish: ':'Checkout: ')+c.join(' \u00b7 '):'';
 }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function openSetup(){names.value=S.names.join('\n');setup.showModal()}
@@ -230,20 +235,22 @@ async function startCam(){
     view={z:1,x:ov.width/2,y:ov.height/2};
     navigator.wakeLock?.request('screen').catch(()=>{});
     requestAnimationFrame(loop);
-    let tries=0; camMsg('Looking for the board (keep it empty)...');
+    tries=0; H=null; camMsg('Looking for the board (keep it empty)...');
     clearInterval(calTimer);
-    calTimer=setInterval(()=>{ if(autoCal()||++tries>=10) clearInterval(calTimer); },1000);
+    calTimer=setInterval(()=>{ if(autoCal()||++tries>=30) clearInterval(calTimer); },1000);
   }catch(e){camMsg('Camera error: '+e.message)}
 }
 
 /* ---- Calibration: find the double ring by its red/green colour ---- */
+let SAT=0.4, tries=0;
 function findRing(){
+  SAT=[0.4,0.28,0.55][tries%3];
   const W=960, Ht=Math.round(W*video.videoHeight/video.videoWidth);
   work.width=W; work.height=Ht; wctx.drawImage(video,0,0,W,Ht);
   const d=wctx.getImageData(0,0,W,Ht).data, col=new Uint8Array(W*Ht), fat=new Uint8Array(W*Ht);
   for(let i=0;i<W*Ht;i++){
     const r=d[i*4],g=d[i*4+1],b=d[i*4+2],mx=Math.max(r,g,b),c=mx-Math.min(r,g,b);
-    if(mx<50||c<mx*0.4) continue;
+    if(mx<50||c<mx*SAT) continue;
     let h=mx===r?(g-b)/c:mx===g?2+(b-r)/c:4+(r-g)/c; h=(h*60+360)%360;
     col[i]=(h<18||h>335)?1:(h>75&&h<190)?2:0;
     if(col[i]) for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){const j=i+y*W+x; if(j>=0&&j<W*Ht)fat[j]=1}
@@ -300,7 +307,7 @@ function autoCal(){
     const err=pts.reduce((s,p)=>{const q=apply(h,...p.img);return s+Math.hypot(q[0]-p.brd[0],q[1]-p.brd[1])},0)/20;
     if(err<6){ calibrated(h); camMsg('Calibrated automatically. Check the green lines match the board.'); return true }
   }
-  camMsg('Board not found. Improve the light, fit the whole board in, or use Calibrate.');
+  camMsg('Board not found. Improve the light, fit the whole board in, or use Calibrate by hand.');
   return false;
 }
 function calibrated(h){
@@ -341,22 +348,70 @@ document.getElementById('camWrap').addEventListener('click',ev=>{
 },true);
 
 /* ---- Automatic dart detection ---- */
-function setupRoi(){
-  const b=boardBox(), side=Math.max(b.w,b.h);
-  roi={x:b.c[0]-side/2, y:b.c[1]-side/2, s:side/N, mask:new Uint8Array(N*N), area:0};
-  for(let i=0;i<N*N;i++){
-    const p=apply(H,roi.x+(i%N)*roi.s, roi.y+((i/N)|0)*roi.s);
-    if(Math.hypot(...p)<200){roi.mask[i]=1; roi.area++}
-  }
+const MASK=new Uint8Array(N*N); let AREA=0, hand=false, locked=true;
+for(let i=0;i<N*N;i++) if(Math.hypot(i%N-160,((i/N)|0)-160)<160){MASK[i]=1;AREA++}
+const frame=document.createElement('canvas'), fctx=frame.getContext('2d',{willReadFrequently:true});
+document.getElementById('camWrap').insertAdjacentHTML('afterend','<p style="text-align:center">What the scorer sees (red = change)<br><canvas id="dbg" width="320" height="320" style="width:220px"></canvas></p>');
+function grabFrame(){
+  const k=Math.min(1,1280/video.videoWidth);
+  frame.width=video.videoWidth*k; frame.height=video.videoHeight*k;
+  fctx.drawImage(video,0,0,frame.width,frame.height);
+  return {d:fctx.getImageData(0,0,frame.width,frame.height).data,w:frame.width,h:frame.height,k};
 }
-function grab(){
-  work.width=work.height=N;
-  wctx.drawImage(video,-roi.x/roi.s,-roi.y/roi.s,video.videoWidth/roi.s,video.videoHeight/roi.s);
-  const d=wctx.getImageData(0,0,N,N).data, g=new Uint8Array(N*N);
-  for(let i=0;i<N*N;i++) g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;
+function flatten(f){ // warp the camera frame to a straight-on view of the board
+  const h=invH(H), g=new Uint8Array(N*N);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const p=apply(h,(i-160)*1.25,(160-j)*1.25), x=(p[0]*f.k)|0, y=(p[1]*f.k)|0;
+    if(x<0||y<0||x>=f.w||y>=f.h) continue;
+    const o=(y*f.w+x)*4; g[j*N+i]=(f.d[o]+f.d[o+1]+f.d[o+2])/3;
+  }
   return g;
 }
-function changed(a,b){ const out=[]; for(let i=0;i<N*N;i++) if(roi.mask[i]&&Math.abs(a[i]-b[i])>28) out.push(i); return out }
+/* Lock on: find patches of the empty board again and correct H for any movement */
+const SPOTS=[...Array(24)].map((_,n)=>{const a=(n*15+4)*Math.PI/180, r=[82,134,152][n%3];
+  return [Math.round(160+r*Math.sin(a)),Math.round(160-r*Math.cos(a))]});
+function offset(g,T,[cx,cy]){
+  const cost=(dx,dy)=>{const v=[];let m=0;
+    for(let y=-9;y<=9;y+=2)for(let x=-9;x<=9;x+=2){const e=g[(cy+y+dy)*N+cx+x+dx]-T[(cy+y)*N+cx+x];v.push(e);m+=e}
+    m/=v.length; return v.reduce((s,e)=>s+Math.abs(e-m),0)};
+  let best=[0,0], low=cost(0,0);
+  const search=(ox,oy,r,step)=>{for(let y=-r;y<=r;y+=step)for(let x=-r;x<=r;x+=step){const c=cost(ox+x,oy+y);if(c<low){low=c;best=[ox+x,oy+y]}}};
+  search(0,0,12,2); search(...best,1,1);
+  return best;
+}
+function track(g){
+  const mm=([x,y])=>[(x-160)*1.25,(160-y)*1.25];
+  let pts=SPOTS.map(p=>{const d=offset(g,empty,p);return {img:mm([p[0]+d[0],p[1]+d[1]]),brd:mm(p)}});
+  let C;
+  for(const tol of [8,4,2.5]){
+    if(pts.length<8) return false;
+    C=fit(pts);
+    pts=pts.filter(q=>{const a=apply(C,...q.img);return Math.hypot(a[0]-q.brd[0],a[1]-q.brd[1])<tol});
+  }
+  if(pts.length<8) return false;
+  C=fit(pts);
+  const M=[0,1,2,3,4,5,6,7,8].map(n=>{const r=(n/3)|0,c=n%3;return C[r*3]*H[c]+C[r*3+1]*H[c+3]+C[r*3+2]*H[c+6]});
+  H=M.map(v=>v/M[8]);
+  return true;
+}
+/* changed pixels, ignoring 1px wobble and overall brightness */
+function changed(a,b){
+  let m=0; for(let i=0;i<N*N;i++) if(MASK[i]) m+=a[i]-b[i]; m/=AREA;
+  const out=[];
+  for(let i=0;i<N*N;i++){
+    if(!MASK[i]) continue;
+    let lo=255,hi=0;
+    for(const o of [0,-1,1,-N,N,-N-1,-N+1,N-1,N+1]){const v=b[i+o]; if(v<lo)lo=v; if(v>hi)hi=v}
+    const v=a[i]-m; if(v<lo-22||v>hi+22) out.push(i);
+  }
+  return out;
+}
+function show(g,diff){
+  const c=document.getElementById('dbg').getContext('2d'), im=c.createImageData(N,N);
+  for(let i=0;i<N*N;i++){im.data.set([g[i],g[i],g[i],255],i*4)}
+  diff.forEach(i=>im.data.set([255,0,0,255],i*4));
+  c.putImageData(im,0,0);
+}
 function largestBlob(list){
   const set=new Set(list); let best=[];
   for(const s of list){
@@ -375,36 +430,42 @@ function dartTip(blob){
   const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy,o:-(x-mx)*uy+(y-my)*ux})).sort((i,j)=>i.t-j.t);
   const len=q[n-1].t-q[0].t, wid=Math.max(...q.map(i=>i.o))-Math.min(...q.map(i=>i.o));
   let pt=[mx,my];
+  // flattened view: 320px = 400mm
   if(len>wid*1.6){ // long shape: the tip is the thinner end
     const e=Math.max(3,Math.floor(n*0.08)), A=q.slice(0,e), Z=q.slice(-e);
     const spread=s=>Math.max(...s.map(i=>i.o))-Math.min(...s.map(i=>i.o));
     const end=spread(A)<spread(Z)?q[0]:q[n-1]; pt=[end.x,end.y];
   }
-  return [roi.x+pt[0]*roi.s, roi.y+pt[1]*roi.s];
+  return [(pt[0]-160)*1.25,(160-pt[1])*1.25];
 }
 function detect(){
-  if(!roi) setupRoi();
-  const g=grab(), min=+document.getElementById('sens').value*10;
-  if(!empty){empty=ref=prevG=g; return}
-  const step=changed(g,prevG).length; prevG=g;
-  if(step>min/3){moving=true; still=0; if(step>roi.area*0.08) bigMove=true; return}
-  if(++still<4) return;
-  const isClear=changed(g,empty).length<min;
-  if(waitClear){ if(isClear){waitClear=false; empty=ref=g} moving=bigMove=false; return }
-  if(!moving) return;
-  if(isClear){ // darts pulled out: move to next player
-    if(bigMove&&S.turn.length){endTurn(); waitClear=false}
-    empty=ref=g;
-  }else{
-    const blob=largestBlob(changed(g,ref));
-    if(!bigMove&&blob.length>=min&&blob.length<roi.area*0.08&&S.turn.length<3){
-      const s=scoreAt(...apply(H,...dartTip(blob)));
-      addDart(s.v,s.m,s.label); camMsg('Scored '+s.label+'. Wrong? Undo, then tap the dart.');
-      navigator.vibrate?.(100);
+  const f=grabFrame(); let g=flatten(f);
+  if(!empty){ empty=ref=prevG=g; still=0; hand=false; return }
+  const ok=track(g);
+  if(ok!==locked){locked=ok; camMsg(ok?'Locked on.':'Lost the board. Hold still or recalibrate.')}
+  if(!ok) return;
+  g=flatten(f);
+  const moved=changed(g,prevG).length; prevG=g;
+  const diff=changed(g,ref); show(g,diff);
+  if(diff.length>AREA*0.06){hand=true; still=0; return}
+  const min=+document.getElementById('sens').value*5;
+  if(moved>min){still=0; return}
+  if(++still<3) return;
+  const clear=largestBlob(changed(g,empty)).length<min;
+  if(clear){
+    if(!waitClear&&S.turn.length&&(hand||S.turn.length===3)&&ref!==empty) endTurn();
+    waitClear=false; hand=false; ref=empty; return;
+  }
+  if(waitClear) return;
+  const blob=largestBlob(diff);
+  if(blob.length>=min){
+    if(!hand&&S.turn.length<3){
+      const sc=scoreAt(...dartTip(blob)); addDart(sc.v,sc.m,sc.label);
+      camMsg('Scored '+sc.label+'. Wrong? Undo, then tap the dart.'); navigator.vibrate?.(100);
     }
     ref=g;
-  }
-  moving=bigMove=false;
+  }else if(hand) ref=g;
+  hand=false;
 }
 function resetMotionRef(){ waitClear=true }
 
@@ -428,7 +489,7 @@ function loop(t){
   requestAnimationFrame(loop);
 }
 
-startSel.value=S.start;dblOut.checked=S.dbl;if(!S.players.length)newGame();else render();
+startSel.value=S.gotcha?'g':S.start;dblOut.checked=S.dbl;if(!S.players.length)newGame();else render();
 </script>
 </body>
 </html>
