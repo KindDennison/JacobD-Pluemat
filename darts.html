@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darts Scorer</title>
+<style>
+:root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:10px 16px;background:#000;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:1.2rem;margin:0 auto 0 0}
+button,select,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #444;background:#2a2a2a;color:var(--fg)}
+button:hover{background:#333;cursor:pointer}button.pri{background:var(--acc);color:#000;border:none}
+main{display:grid;grid-template-columns:minmax(300px,1fr) minmax(300px,1.2fr);gap:12px;padding:12px}
+@media(max-width:850px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border-radius:10px;padding:12px}
+h2{margin:0 0 8px;font-size:1rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+#players{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+.pl{display:grid;grid-template-columns:1fr auto;padding:8px 10px;border-radius:8px;background:#262626;border-left:4px solid transparent}
+.pl.on{border-left-color:var(--acc);background:#22352a}
+.pl .rem{font-size:1.8rem;font-weight:700;grid-row:span 2;align-self:center}
+.pl small{color:var(--mut)}
+#turn{display:flex;gap:8px;margin:10px 0}
+.dart{flex:1;text-align:center;padding:10px;border-radius:8px;background:#262626;font-size:1.2rem;min-height:2.6em}
+#msg{min-height:1.4em;color:#f1c40f}#co{color:var(--acc)}
+svg{width:100%;max-width:480px;display:block;margin:auto;touch-action:manipulation}
+svg path:hover{opacity:.75;cursor:pointer}
+.miss{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#camWrap{position:relative;width:100%;max-width:640px;margin:auto}
+#cam,#ov{width:100%;display:block}#ov{position:absolute;inset:0;cursor:crosshair}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radius:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Darts Scorer</h1>
+  <select id="startSel"><option>501</option><option>301</option><option>701</option><option>170</option></select>
+  <label><input type="checkbox" id="dblOut" checked> Double out</label>
+  <button onclick="openSetup()">Players</button>
+  <button class="pri" onclick="newGame()">New game</button>
+</header>
+<main>
+<section class="panel">
+  <h2>Scoreboard</h2>
+  <div id="players"></div>
+  <div id="turn"><div class="dart"></div><div class="dart"></div><div class="dart"></div></div>
+  <div id="co"></div><div id="msg"></div>
+  <div class="row"><button onclick="undo()">Undo dart</button><button onclick="endTurn()">Next player</button></div>
+</section>
+<section class="panel">
+  <h2>Board (tap to score)</h2>
+  <svg id="board" viewBox="-200 -200 400 400"></svg>
+  <div class="miss"><button onclick="addDart(0,1,'Miss')">Miss</button><button onclick="addDart(0,1,'Bounce')">Bounce out</button></div>
+</section>
+<section class="panel" style="grid-column:1/-1">
+  <h2>Camera assist (beta)</h2>
+  <p style="color:var(--mut);margin-top:0">Mount the phone facing the board, start the camera and calibrate by tapping the <b>outer edge of the double ring</b> at the centre of the 20, 6, 3 and 11 in that order. After that, tapping a dart on the video scores it, and motion detection will prompt you when a new dart lands.</p>
+  <div class="row">
+    <button onclick="startCam()">Start camera</button>
+    <button onclick="startCal()">Calibrate</button>
+    <label><input type="checkbox" id="motion" checked> Motion prompt</label>
+    <label>Sensitivity <input type="range" id="sens" min="2" max="40" value="12"></label>
+    <span id="camMsg" style="color:#f1c40f"></span>
+  </div>
+  <div id="camWrap"><video id="cam" playsinline muted></video><canvas id="ov"></canvas></div>
+</section>
+</main>
+
+<dialog id="setup">
+  <h3>Players (no limit)</h3>
+  <textarea id="names" rows="10" cols="28" placeholder="One name per line"></textarea>
+  <div class="row"><button onclick="saveSetup()" class="pri">Save</button><button onclick="setup.close()">Cancel</button></div>
+</dialog>
+
+<script>
+/* ---------- Board geometry (mm, from centre) ---------- */
+const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+const R={bull:6.35,obull:15.9,tIn:99,tOut:107,dIn:162,dOut:170};
+function scoreAt(x,y){ // x right, y up, in mm
+  const r=Math.hypot(x,y);
+  if(r<=R.bull)return{v:50,m:2,label:'Bull'};
+  if(r<=R.obull)return{v:25,m:1,label:'25'};
+  if(r>R.dOut)return{v:0,m:1,label:'Miss'};
+  let a=(Math.atan2(x,y)*180/Math.PI+360+9)%360;
+  const n=ORDER[Math.floor(a/18)];
+  if(r>=R.dIn)return{v:n*2,m:2,label:'D'+n};
+  if(r>=R.tIn&&r<=R.tOut)return{v:n*3,m:3,label:'T'+n};
+  return{v:n,m:1,label:String(n)};
+}
+
+/* ---------- Draw SVG board ---------- */
+const svg=document.getElementById('board');
+function arc(r1,r2,a1,a2,fill,cb){
+  const p=(r,a)=>[r*Math.sin(a*Math.PI/180),-r*Math.cos(a*Math.PI/180)];
+  const [x1,y1]=p(r2,a1),[x2,y2]=p(r2,a2),[x3,y3]=p(r1,a2),[x4,y4]=p(r1,a1);
+  const el=document.createElementNS('http://www.w3.org/2000/svg','path');
+  el.setAttribute('d',`M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z`);
+  el.setAttribute('fill',fill);el.setAttribute('stroke','#999');el.setAttribute('stroke-width','.6');
+  el.onclick=cb;svg.appendChild(el);
+}
+(function draw(){
+  const bg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  bg.setAttribute('r',198);bg.setAttribute('fill','#000');svg.appendChild(bg);
+  ORDER.forEach((n,i)=>{
+    const a1=i*18-9,a2=a1+18,dark=i%2===0;
+    const base=dark?'#1a1a1a':'#f3e5c0',ring=dark?'#c0392b':'#27ae60';
+    arc(R.obull,R.tIn,a1,a2,base,()=>addDart(n,1,String(n)));
+    arc(R.tIn,R.tOut,a1,a2,ring,()=>addDart(n*3,3,'T'+n));
+    arc(R.tOut,R.dIn,a1,a2,base,()=>addDart(n,1,String(n)));
+    arc(R.dIn,R.dOut,a1,a2,ring,()=>addDart(n*2,2,'D'+n));
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    const ang=i*18*Math.PI/180;
+    t.setAttribute('x',184*Math.sin(ang));t.setAttribute('y',-184*Math.cos(ang)+6);
+    t.setAttribute('fill','#fff');t.setAttribute('font-size','16');t.setAttribute('text-anchor','middle');
+    t.textContent=n;t.style.pointerEvents='none';svg.appendChild(t);
+  });
+  arc(R.bull,R.obull,0,359.99,'#27ae60',()=>addDart(25,1,'25'));
+  const b=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  b.setAttribute('r',R.bull);b.setAttribute('fill','#c0392b');b.style.cursor='pointer';
+  b.onclick=()=>addDart(50,2,'Bull');svg.appendChild(b);
+})();
+
+/* ---------- Game state ---------- */
+let S=load()||{names:['Player 1','Player 2'],start:501,dbl:true,players:[],cur:0,turn:[],history:[]};
+function save(){localStorage.setItem('darts',JSON.stringify(S))}
+function load(){try{return JSON.parse(localStorage.getItem('darts'))}catch(e){return null}}
+function newGame(){
+  S.start=+startSel.value;S.dbl=dblOut.checked;
+  S.players=S.names.map(n=>({name:n,rem:S.start,darts:0,scored:0,legs:0,last:''}));
+  S.cur=0;S.turn=[];S.history=[];msg('');render();
+}
+function msg(t){document.getElementById('msg').textContent=t}
+function addDart(v,m,label){
+  if(!S.players.length)newGame();
+  if(S.turn.length>=3){msg('Three darts thrown, press Next player.');return}
+  const p=S.players[S.cur];
+  const before=p.rem-S.turn.reduce((a,d)=>a+d.v,0);
+  const after=before-v;
+  S.turn.push({v,m,label});
+  const bust=after<0||(S.dbl&&after===1)||(after===0&&S.dbl&&m!==2);
+  if(bust){msg(p.name+' BUST');S.turn.forEach(d=>d.bust=true);render();setTimeout(()=>endTurn(true),900);return}
+  if(after===0){
+    p.darts+=S.turn.length;p.scored+=S.turn.reduce((a,d)=>a+d.v,0);p.legs++;
+    msg(`${p.name} wins the leg on ${label}!`);
+    S.players.forEach(q=>q.rem=S.start);S.turn=[];S.history=[];save();render();return;
+  }
+  render();if(S.turn.length===3)msg('Press Next player (or Undo).');
+}
+function endTurn(bust){
+  if(!S.players.length)return;
+  const p=S.players[S.cur];
+  const tot=S.turn.reduce((a,d)=>a+d.v,0);
+  S.history.push({cur:S.cur,turn:S.turn.slice(),rem:p.rem,darts:p.darts,scored:p.scored,last:p.last});
+  p.darts+=3;
+  if(!bust&&!S.turn.some(d=>d.bust)){p.rem-=tot;p.scored+=tot;p.last=String(tot)}else p.last='Bust';
+  S.turn=[];S.cur=(S.cur+1)%S.players.length;
+  if(bust!==true)msg('');save();render();resetMotionRef();
+}
+function undo(){
+  if(S.turn.length){S.turn.pop();S.turn.forEach(d=>delete d.bust);msg('');render();return}
+  const h=S.history.pop();if(!h)return;
+  S.cur=h.cur;const p=S.players[h.cur];
+  Object.assign(p,{rem:h.rem,darts:h.darts,scored:h.scored,last:h.last});
+  S.turn=h.turn;S.turn.forEach(d=>delete d.bust);save();render();
+}
+
+/* ---------- Checkout suggestion ---------- */
+const DARTS=(()=>{const a=[];for(let n=20;n>=1;n--){a.push({v:n*3,m:3,l:'T'+n})}
+  a.push({v:50,m:2,l:'Bull'},{v:25,m:1,l:'25'});
+  for(let n=20;n>=1;n--){a.push({v:n*2,m:2,l:'D'+n});a.push({v:n,m:1,l:String(n)})}return a})();
+function checkout(rem,left){
+  if(rem>170||rem<2&&S.dbl)return null;
+  const fin=d=>!S.dbl||d.m===2;
+  for(const d of DARTS)if(d.v===rem&&fin(d))return[d.l];
+  if(left<2)return null;
+  for(const a of DARTS)for(const d of DARTS)if(a.v+d.v===rem&&fin(d))return[a.l,d.l];
+  if(left<3)return null;
+  for(const a of DARTS)for(const b of DARTS)for(const d of DARTS)if(a.v+b.v+d.v===rem&&fin(d))return[a.l,b.l,d.l];
+  return null;
+}
+
+/* ---------- Render ---------- */
+function render(){
+  const box=document.getElementById('players');box.innerHTML='';
+  S.players.forEach((p,i)=>{
+    let rem=p.rem;if(i===S.cur&&!S.turn.some(d=>d.bust))rem-=S.turn.reduce((a,d)=>a+d.v,0);
+    const avg=p.darts?(p.scored/p.darts*3).toFixed(1):'-';
+    const el=document.createElement('div');el.className='pl'+(i===S.cur?' on':'');
+    el.innerHTML=`<div><b>${esc(p.name)}</b> <small>Legs ${p.legs}</small></div><div class="rem">${rem}</div>
+      <div><small>Avg ${avg} &middot; Last ${p.last||'-'}</small></div>`;
+    box.appendChild(el);if(i===S.cur)el.scrollIntoView({block:'nearest'});
+  });
+  document.querySelectorAll('.dart').forEach((d,i)=>{const t=S.turn[i];
+    d.textContent=t?t.label:'';d.style.color=t&&t.bust?'var(--red)':''});
+  const p=S.players[S.cur];let co='';
+  if(p){const r=p.rem-S.turn.reduce((a,d)=>a+d.v,0);const c=checkout(r,3-S.turn.length);if(c)co='Checkout: '+c.join(' \u00b7 ')}
+  document.getElementById('co').textContent=co;
+}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function openSetup(){names.value=S.names.join('\n');setup.showModal()}
+function saveSetup(){const n=names.value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(n.length){S.names=n;setup.close();newGame()}}
+
+/* ---------- Camera + homography calibration ---------- */
+const video=document.getElementById('cam'),ov=document.getElementById('ov'),ctx=ov.getContext('2d');
+const camMsg=t=>document.getElementById('camMsg').textContent=t;
+let H=JSON.parse(localStorage.getItem('dartsH')||'null'),calPts=null,armed=false,frozen=false;
+const CAL_BOARD=[[0,170],[170,0],[0,-170],[-170,0]]; // 20, 6, 3, 11 outer double edge
+async function startCam(){
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});
+    video.srcObject=st;await video.play();
+    ov.width=video.videoWidth;ov.height=video.videoHeight;
+    if('wakeLock' in navigator)navigator.wakeLock.request('screen').catch(()=>{});
+    camMsg(H?'Calibration loaded. Tap darts to score.':'Now press Calibrate.');requestAnimationFrame(loop);
+  }catch(e){camMsg('Camera error: '+e.message+' (page must be served over HTTPS)')}
+}
+function startCal(){if(!video.srcObject)return camMsg('Start the camera first.');calPts=[];frozen=false;camMsg('Tap outer double edge at 20 (top).')}
+function solveH(src,dst){ // maps src->dst, 4 point DLT
+  const A=[],b=[];
+  for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];
+    A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
+  for(let c=0;c<8;c++){let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;
+    [A[c],A[m]]=[A[m],A[c]];[b[c],b[m]]=[b[m],b[c]];
+    for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
+  return[...b.map((v,i)=>v/A[i][i]),1];
+}
+const apply=(h,x,y)=>{const w=h[6]*x+h[7]*y+h[8];return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]};
+function invH(h){const[a,b,c,d,e,f,g,k,i]=h;const A=e*i-f*k,B=-(d*i-f*g),C=d*k-e*g;
+  const det=a*A+b*B+c*C;return[A,-(b*i-c*k),b*f-c*e,B,a*i-c*g,-(a*f-c*d),C,-(a*k-b*g),a*e-b*d].map(v=>v/det)}
+ov.addEventListener('click',ev=>{
+  const r=ov.getBoundingClientRect();const x=(ev.clientX-r.left)*ov.width/r.width,y=(ev.clientY-r.top)*ov.height/r.height;
+  if(calPts){calPts.push([x,y]);const nx=['6 (right)','3 (bottom)','11 (left)'];
+    if(calPts.length<4)camMsg('Tap outer double edge at '+nx[calPts.length-1]+'.');
+    else{H=solveH(calPts,CAL_BOARD);localStorage.setItem('dartsH',JSON.stringify(H));calPts=null;camMsg('Calibrated. Check the overlay lines up, then tap darts to score.');resetMotionRef()}
+    return}
+  if(!H)return camMsg('Calibrate first.');
+  const[bx,by]=apply(H,x,y);const s=scoreAt(bx,by);addDart(s.v,s.m,s.label);
+  camMsg('Scored '+s.label);frozen=false;
+});
+function drawOverlay(){
+  ctx.clearRect(0,0,ov.width,ov.height);
+  if(calPts){ctx.fillStyle='#ff0';calPts.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill()})}
+  if(!H||calPts)return;const Hi=invH(H);
+  ctx.strokeStyle='rgba(0,255,120,.7)';ctx.lineWidth=2;
+  [R.obull,R.tIn,R.tOut,R.dIn,R.dOut].forEach(r=>{ctx.beginPath();
+    for(let a=0;a<=360;a+=5){const[x,y]=apply(Hi,r*Math.sin(a*Math.PI/180),r*Math.cos(a*Math.PI/180));a?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()});
+  for(let i=0;i<20;i++){const a=(i*18-9)*Math.PI/180;const[x1,y1]=apply(Hi,R.obull*Math.sin(a),R.obull*Math.cos(a)),[x2,y2]=apply(Hi,R.dOut*Math.sin(a),R.dOut*Math.cos(a));
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+  if(frozen){ctx.fillStyle='rgba(241,196,15,.9)';ctx.font='bold 32px system-ui';ctx.fillText('Dart detected: tap it',20,44)}
+}
+/* simple frame differencing to prompt when a dart lands */
+const small=document.createElement('canvas');small.width=80;small.height=60;const sctx=small.getContext('2d',{willReadFrequently:true});
+let ref=null,prev=null,stillFrames=0,moving=false;
+function resetMotionRef(){ref=null;frozen=false}
+function grab(){sctx.drawImage(video,0,0,80,60);const d=sctx.getImageData(0,0,80,60).data,g=new Uint8Array(4800);
+  for(let i=0;i<4800;i++)g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;return g}
+const diff=(a,b,t)=>{let c=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>t)c++;return c/a.length*100};
+let lastT=0;
+function loop(t){
+  if(video.readyState>=2){
+    if(motion.checked&&H&&!calPts&&t-lastT>150){lastT=t;const g=grab(),sens=+document.getElementById('sens').value;
+      if(!ref)ref=g;
+      if(prev){const dPrev=diff(g,prev,25);
+        if(dPrev>sens/4){moving=true;stillFrames=0}else stillFrames++;
+        if(moving&&stillFrames>=4){moving=false;const changed=diff(g,ref,30);
+          if(changed>0.2&&changed<sens){frozen=true;if(navigator.vibrate)navigator.vibrate(100)}
+          ref=g}}
+      prev=g}
+    drawOverlay()}
+  requestAnimationFrame(loop);
+}
+startSel.value=S.start;dblOut.checked=S.dbl;if(!S.players.length)newGame();else render();
+</script>
+</body>
+</html>
