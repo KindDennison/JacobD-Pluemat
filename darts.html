@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts Scorer V10</title>
+<title>Darts Scorer V11</title>
 <style>
 :root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -40,6 +40,7 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radi
   <h1>Darts Scorer</h1>
   <select id="startSel"><option>501</option><option>301</option><option>701</option><option>170</option><option value="g">Gotcha 301</option></select>
   <label><input type="checkbox" id="dblOut" checked> Double out</label>
+  <label><input type="checkbox" id="voice" checked> Voice</label>
   <button onclick="openSetup()">Players</button>
   <button class="pri" onclick="newGame()">New game</button>
 </header>
@@ -71,6 +72,8 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radi
   <div id="camWrap"><video id="cam" playsinline muted></video><canvas id="ov"></canvas></div>
 </section>
 </main>
+
+<div id="flash" style="display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9;background:var(--acc);color:#000;font-size:2rem;font-weight:700;padding:8px 24px;border-radius:12px;white-space:nowrap;pointer-events:none"></div>
 
 <dialog id="setup">
   <h3>Players (no limit)</h3>
@@ -133,18 +136,29 @@ function newGame(){
   S.cur=0;S.turn=[];S.history=[];msg('');save();render();
 }
 function msg(t){document.getElementById('msg').textContent=t}
+function say(t){
+  if(!document.getElementById('voice').checked||!window.speechSynthesis)return;
+  const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';speechSynthesis.speak(u);
+}
+let flashTimer;
+function announce(label){
+  const words=label.replace(/^T(\d)/,'Treble $1').replace(/^D(\d)/,'Double $1').replace(/^Bull$/,'Bullseye');
+  say(words);
+  const f=document.getElementById('flash');f.textContent=words;f.style.display='block';
+  clearTimeout(flashTimer);flashTimer=setTimeout(()=>f.style.display='none',2000);
+}
 const total=()=>S.turn.reduce((a,d)=>a+d.v,0);
 function addDart(v,m,label,pos){
   if(!S.players.length)newGame();
   if(S.turn.length>=3||S.turn.some(d=>d.bust)){msg('Turn over, press Next player.');return}
   const p=S.players[S.cur];
   const after=p.rem-total()-v;
-  S.turn.push({v,m,label,pos:pos||null});
+  S.turn.push({v,m,label,pos:pos||null});announce(label);
   const bust=after<0||(S.dbl&&after===1)||(after===0&&S.dbl&&m!==2);
-  if(bust){msg(p.name+' BUST');S.turn.forEach(d=>d.bust=true);render();setTimeout(()=>endTurn(true),900);return}
+  if(bust){say('Bust');msg(p.name+' BUST');S.turn.forEach(d=>d.bust=true);render();setTimeout(()=>endTurn(true),900);return}
   if(after===0){
     p.darts+=S.turn.length;p.scored+=total();p.legs++;
-    msg(`${p.name} wins the leg on ${label}!`);
+    say('Game shot, '+p.name);msg(`${p.name} wins the leg on ${label}!`);
     S.players.forEach(q=>q.rem=S.start);S.turn=[];S.history=[];waitClear=true;save();render();return;
   }
   if(S.gotcha){
@@ -198,7 +212,7 @@ function render(){
     const el=document.createElement('div');el.className='pl'+(i===S.cur?' on':'');
     el.innerHTML=`<div><b>${esc(p.name)}</b> <small>Legs ${p.legs}</small></div><div class="rem">${S.gotcha?S.start-rem:rem}</div>
       <div><small>Avg ${avg} &middot; Last ${p.last||'-'}</small></div>`;
-    box.appendChild(el);if(i===S.cur)el.scrollIntoView({block:'nearest'});
+    box.appendChild(el);if(i===S.cur){const o=el.offsetTop-box.offsetTop;if(o<box.scrollTop||o+el.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=o}
   });
   document.querySelectorAll('.dart').forEach((d,i)=>{const t=S.turn[i];
     d.textContent=t?t.label:'';d.style.color=t&&t.bust?'var(--red)':''});
@@ -276,6 +290,7 @@ const zoomEl=document.getElementById('zoom');
 zoomEl.oninput=()=>{view.z=+zoomEl.value};
 
 async function startCam(){
+  say('Camera on'); // a tap is needed before phones allow speech
   try{
     video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}},audio:false});
     await video.play();
@@ -613,6 +628,8 @@ function detect(){
   const TH=10+sv*1.5, blobMin=Math.max(10,sv*3), movedMin=Math.max(8,blobMin/2);
   const moved=diffMask(curB,prevB,TH).length;
   prevB=curB;
+  still=moved<movedMin?still+1:0;
+  if(still>20) return; // nothing has moved for a while: skip the heavy work
   const diff=diffMask(curB,emptyB,TH);  // everything on the board
   const fresh=diffMask(curB,lastB,TH);  // only what's new since the last dart
   const blob=fresh.length>=blobMin?dartBlob(fresh):null;
@@ -620,7 +637,6 @@ function detect(){
   liveBlob=blob; liveTip=bm;
   show(g,fresh,bm);
 
-  still=moved<movedMin?still+1:0;
   if(still<3){ bigSince=0; if(fresh.length>AREA*0.06) hand=true; if(bm) camMsg('Change seen, waiting for the picture to settle.'); return }
 
   if(diff.length<blobMin*0.5){          // board is empty again
@@ -686,7 +702,7 @@ function loop(t){
         ctx.fillStyle='#fff';ctx.fillText('PREDICTED TIP',imageTip[0]+10/view.z,imageTip[1]-10/view.z);
         ctx.restore();
       }
-      if(motion.checked&&t-lastCheck>120){lastCheck=t; detect()}
+      if(motion.checked&&t-lastCheck>150){detect(); lastCheck=performance.now()} // gap lets the video redraw
     }
   }
   requestAnimationFrame(loop);
