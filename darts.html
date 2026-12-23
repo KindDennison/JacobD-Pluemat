@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts Scorer V9</title>
+<title>Darts Scorer V10</title>
 <style>
 :root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -549,6 +549,19 @@ function largestBlob(list){
   }
   return best;
 }
+/* A thin shaft often splits a dart into flight and barrel. Join pieces within 30 mm of each other. */
+function dartBlob(list){
+  const parts=[]; let rest=list;
+  while(rest.length){const b=largestBlob(rest); parts.push(b); const used=new Set(b); rest=rest.filter(k=>!used.has(k))}
+  const dart=parts.shift()||[], GAP=24; // 24 px = 30 mm
+  const close=(a,b)=>Math.hypot(a%N-b%N,((a/N)|0)-((b/N)|0))<=GAP;
+  for(let i=0;i<parts.length;i++){
+    if(parts[i].length>=8&&parts[i].some(a=>dart.some(b=>close(a,b)))){
+      dart.push(...parts.splice(i,1)[0]); i=-1;
+    }
+  }
+  return dart;
+}
 /*
  * Tip geometry (side-mounted camera):
  * In the flattened image, anything sticking out of the board appears shifted
@@ -602,7 +615,7 @@ function detect(){
   prevB=curB;
   const diff=diffMask(curB,emptyB,TH);  // everything on the board
   const fresh=diffMask(curB,lastB,TH);  // only what's new since the last dart
-  const blob=fresh.length>=blobMin?largestBlob(fresh):null;
+  const blob=fresh.length>=blobMin?dartBlob(fresh):null;
   const bm=blob&&blob.length>=blobMin?dartTip(blob):null;
   liveBlob=blob; liveTip=bm;
   show(g,fresh,bm);
