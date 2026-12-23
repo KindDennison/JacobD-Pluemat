@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts Scorer V11</title>
+<title>Darts Scorer V12</title>
 <style>
 :root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -292,7 +292,7 @@ zoomEl.oninput=()=>{view.z=+zoomEl.value};
 async function startCam(){
   say('Camera on'); // a tap is needed before phones allow speech
   try{
-    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}},audio:false});
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});
     await video.play();
     ov.width=video.videoWidth; ov.height=video.videoHeight;
     view={z:1,x:ov.width/2,y:ov.height/2};
@@ -465,21 +465,29 @@ document.getElementById('camWrap').addEventListener('click',ev=>{
 const MASK=new Uint8Array(N*N); let AREA=0, hand=false;
 for(let i=0;i<N*N;i++) if(Math.hypot(i%N-160,((i/N)|0)-160)<160){MASK[i]=1;AREA++}
 const frame=document.createElement('canvas'), fctx=frame.getContext('2d',{willReadFrequently:true});
-document.getElementById('camWrap').insertAdjacentHTML('afterend','<p style="text-align:center">What the scorer sees (red = change, cyan = detected dart axis, amber = predicted tip)<br><canvas id="dbg" width="320" height="320" style="width:220px"></canvas></p>');
+document.getElementById('camWrap').insertAdjacentHTML('afterend','<p style="text-align:center">What the scorer sees (red = change, cyan = detected dart axis, amber = predicted tip)<br><canvas id="dbg" width="320" height="320" style="width:220px"></canvas><br><small id="perf"></small></p>');
 function grabFrame(){
   const k=Math.min(1,1280/video.videoWidth);
   frame.width=video.videoWidth*k; frame.height=video.videoHeight*k;
   fctx.drawImage(video,0,0,frame.width,frame.height);
   return {d:fctx.getImageData(0,0,frame.width,frame.height).data,w:frame.width,h:frame.height,k};
 }
+/* The pixel-to-board mapping only changes on calibration, so work it out once. */
+const LUT=new Int32Array(N*N); let lutH=null, lutW=0, lutHt=0, lutCover=0;
 function flatten(f){
   if(!H) return null;
-  const h=invH(H), g=new Uint8Array(N*N); let cover=0;
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){ const p=apply(h,(i-160)*1.25,(160-j)*1.25), x=(p[0]*f.k)|0, y=(p[1]*f.k)|0;
-    if(x<0||y<0||x>=f.w||y>=f.h) continue;
-    const o=(y*f.w+x)*4; g[j*N+i]=(f.d[o]+f.d[o+1]+f.d[o+2])/3; if(MASK[j*N+i])cover++;
+  if(lutH!==H||lutW!==f.w||lutHt!==f.h){
+    const h=invH(H); let c=0;
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+      const p=apply(h,(i-160)*1.25,(160-j)*1.25), x=(p[0]*f.k)|0, y=(p[1]*f.k)|0, n=j*N+i;
+      const inside=x>=0&&y>=0&&x<f.w&&y<f.h;
+      LUT[n]=inside?(y*f.w+x)*4:-1; if(inside&&MASK[n])c++;
+    }
+    lutH=H; lutW=f.w; lutHt=f.h; lutCover=c/AREA;
   }
-  return {g, cover:cover/AREA};
+  const g=new Uint8Array(N*N), d=f.d;
+  for(let n=0;n<N*N;n++){const o=LUT[n]; if(o>=0) g[n]=(d[o]+d[o+1]+d[o+2])/3}
+  return {g, cover:lutCover};
 }
 
 /* ---- Jitter- and exposure-tolerant comparison ---- */
@@ -496,20 +504,23 @@ function meanMask(g){
   for(let k=0;k<N*N;k++) if(MASK[k]){s+=g[k];c++}
   return c?s/c:0;
 }
+const NEAR=[0,-1,1,-N,N,-N-1,-N+1,N-1,N+1];
 function diffMask(cur,ref,TH){
   const bias=meanMask(cur)-meanMask(ref);
   const out=[];
   for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
     const k=j*N+i; if(!MASK[k]) continue;
-    let lo=255,hi=0;
-    for(const o of [0,-1,1,-N,N,-N-1,-N+1,N-1,N+1]){const v=ref[k+o]; if(v<lo)lo=v; if(v>hi)hi=v}
     const v=cur[k]-bias;
+    if(Math.abs(v-ref[k])<=TH) continue; // unchanged pixel: skip the neighbour checks
+    let lo=255,hi=0;
+    for(let m=0;m<9;m++){const r=ref[k+NEAR[m]]; if(r<lo)lo=r; if(r>hi)hi=r}
     if(v<lo-TH||v>hi+TH) out.push(k);
   }
   return solid(out);
 }
 /* Drop thin lines (wire edges, tiny camera shifts) and keep solid shapes such as darts. */
 function solid(list){
+  if(!list.length) return list;
   const on=new Uint8Array(N*N), core=new Uint8Array(N*N), near=[0,-1,1,-N,N,-N-1,-N+1,N-1,N+1];
   list.forEach(k=>on[k]=1);
   list.forEach(k=>{let n=0; for(const o of near) n+=on[k+o]|0; if(n>=7) core[k]=1});
@@ -702,7 +713,10 @@ function loop(t){
         ctx.fillStyle='#fff';ctx.fillText('PREDICTED TIP',imageTip[0]+10/view.z,imageTip[1]-10/view.z);
         ctx.restore();
       }
-      if(motion.checked&&t-lastCheck>150){detect(); lastCheck=performance.now()} // gap lets the video redraw
+      if(motion.checked&&t-lastCheck>80){
+        const t0=performance.now(); detect(); lastCheck=performance.now();
+        document.getElementById('perf').textContent='Last check: '+Math.round(lastCheck-t0)+' ms';
+      }
     }
   }
   requestAnimationFrame(loop);
