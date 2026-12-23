@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts Scorer V8</title>
+<title>Darts Scorer V9</title>
 <style>
 :root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -491,7 +491,14 @@ function diffMask(cur,ref,TH){
     const v=cur[k]-bias;
     if(v<lo-TH||v>hi+TH) out.push(k);
   }
-  return out;
+  return solid(out);
+}
+/* Drop thin lines (wire edges, tiny camera shifts) and keep solid shapes such as darts. */
+function solid(list){
+  const on=new Uint8Array(N*N), core=new Uint8Array(N*N), near=[0,-1,1,-N,N,-N-1,-N+1,N-1,N+1];
+  list.forEach(k=>on[k]=1);
+  list.forEach(k=>{let n=0; for(const o of near) n+=on[k+o]|0; if(n>=7) core[k]=1});
+  return list.filter(k=>near.some(o=>core[k+o]));
 }
 let liveTip=null, liveBlob=null, lastB=null; // lastB = board as it was after the last dart
 function setEmpty(g){
@@ -601,7 +608,7 @@ function detect(){
   show(g,fresh,bm);
 
   still=moved<movedMin?still+1:0;
-  if(still<3){ bigSince=0; if(fresh.length>AREA*0.06) hand=true; return }
+  if(still<3){ bigSince=0; if(fresh.length>AREA*0.06) hand=true; if(bm) camMsg('Change seen, waiting for the picture to settle.'); return }
 
   if(diff.length<blobMin*0.5){          // board is empty again
     if(hasDarts||waitClear){
@@ -621,7 +628,8 @@ function detect(){
     return;
   }
   bigSince=0;
-  if(waitClear||!bm||S.turn.length>=3) return;
+  if(bm&&(waitClear||S.turn.length>=3)){ camMsg('Not scoring: pull the darts out, or press Set empty board with none in.'); return }
+  if(!bm) return;
   if(hand){ hand=false; return }
 
   const sc=scoreAt(bm.x,bm.y);
