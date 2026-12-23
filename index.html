@@ -2,7 +2,7 @@
 <html lang="en-GB">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Jacob's Apps</title>
   <style>
     :root {
@@ -15,28 +15,43 @@
       --border: #d9d9d9;
       --placeholder-bg: #eef2f6;
       --placeholder-text: #5f6b7a;
+      --placeholder-border: #c9d4df;
+      --placeholder-hover-bg: #e4ebf2;
+      --placeholder-hover-text: #435160;
+      --gutter: 20px;
     }
 
     * {
       box-sizing: border-box;
     }
 
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
     body {
-      font-family: Arial, sans-serif;
+      font-family: Arial, Helvetica, sans-serif;
       background: var(--bg);
+      color: var(--text);
       display: flex;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
+      min-height: 100dvh;
       margin: 0;
-      padding: 20px;
+      padding: var(--gutter);
+      padding-top: max(var(--gutter), env(safe-area-inset-top));
+      padding-right: max(var(--gutter), env(safe-area-inset-right));
+      padding-bottom: max(var(--gutter), env(safe-area-inset-bottom));
+      padding-left: max(var(--gutter), env(safe-area-inset-left));
     }
 
     .main-container {
       background: var(--card);
-      padding: 2rem;
+      padding: clamp(1.25rem, 4vw, 2rem);
       border-radius: 12px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
       text-align: center;
       max-width: 800px;
       width: 100%;
@@ -45,19 +60,20 @@
 
     h1 {
       color: var(--primary);
-      margin: 0 0 0.75rem;
-      font-size: 2rem;
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.5rem, 6vw, 2rem);
+      line-height: 1.2;
     }
 
-    p {
+    .main-container > p {
       color: var(--muted);
-      margin: 0 0 1.5rem;
-      font-size: 1rem;
+      margin: 0;
+      font-size: clamp(0.95rem, 3.2vw, 1rem);
     }
 
     .app-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
       gap: 1rem;
       margin-top: 1.5rem;
     }
@@ -70,112 +86,207 @@
       color: #fff;
       font-weight: bold;
       font-size: 1.05rem;
-      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
       display: flex;
       flex-direction: column;
-      justify-content: centre;
-      align-items: centre;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
       min-height: 150px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
-    }
-
-    .app-icon:hover {
-      background: var(--primary-dark);
-      transform: translateY(-4px);
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .app-icon .icon {
       width: 56px;
       height: 56px;
-      margin-bottom: 10px;
+      flex: 0 0 auto;
       display: block;
+      fill: currentColor;
     }
 
     .app-name {
-      margin-top: 4px;
+      line-height: 1.25;
+      overflow-wrap: break-word;
+      hyphens: auto;
     }
 
     .app-placeholder {
       background: var(--placeholder-bg);
       color: var(--placeholder-text);
-      border: 2px dashed #c9d4df;
+      border: 2px dashed var(--placeholder-border);
     }
 
-    .app-placeholder:hover {
-      background: #e4ebf2;
-      color: #435160;
+    .app-icon:active {
+      background: var(--primary-dark);
+      transform: translateY(-2px);
     }
 
-    .app-placeholder .icon {
-      width: 56px;
-      height: 56px;
-      margin-bottom: 10px;
-      display: block;
-      color: var(--placeholder-text);
+    .app-placeholder:active {
+      background: var(--placeholder-hover-bg);
+      color: var(--placeholder-hover-text);
+    }
+
+    .app-icon:focus-visible {
+      outline: 3px solid var(--primary);
+      outline-offset: 3px;
     }
 
     .small-note {
-      margin-top: 1rem;
-      font-size: 0.9rem;
+      margin-top: 1.5rem;
+      font-size: clamp(0.85rem, 3vw, 0.9rem);
       color: #888;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .app-icon:hover {
+        background: var(--primary-dark);
+        transform: translateY(-4px);
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+      }
+
+      .app-placeholder:hover {
+        background: var(--placeholder-hover-bg);
+        color: var(--placeholder-hover-text);
+      }
+    }
+
+    /* Phones: anchor to the top and use two columns */
+    @media (max-width: 480px) {
+      :root {
+        --gutter: 12px;
+      }
+
+      body {
+        align-items: flex-start;
+        padding-top: max(var(--gutter), env(safe-area-inset-top));
+      }
+
+      .app-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+        margin-top: 1.25rem;
+      }
+
+      .app-icon {
+        min-height: 130px;
+        padding: 1.25rem 0.75rem;
+        font-size: 1rem;
+      }
+
+      .app-icon .icon {
+        width: 44px;
+        height: 44px;
+      }
+
+      .small-note {
+        margin-top: 1.25rem;
+      }
+    }
+
+    /* Very narrow phones: single column */
+    @media (max-width: 260px) {
+      .app-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* Landscape phones: shorter tiles so a full row stays above the fold */
+    @media (orientation: landscape) and (max-height: 500px) {
+      body {
+        align-items: flex-start;
+        --gutter: 10px;
+      }
+
+      .main-container {
+        padding: 1rem 1.25rem;
+      }
+
+      .app-grid {
+        gap: 0.6rem;
+        margin-top: 1rem;
+      }
+
+      .app-icon {
+        min-height: 100px;
+        padding: 0.85rem 0.75rem;
+        gap: 6px;
+      }
+
+      .app-icon .icon {
+        width: 36px;
+        height: 36px;
+      }
+
+      .small-note {
+        margin-top: 1rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .app-icon {
+        transition: none;
+      }
+
+      .app-icon:active,
+      .app-icon:hover {
+        transform: none;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="main-container">
+  <main class="main-container">
     <h1>Welcome!</h1>
     <p>Select an application to get started:</p>
 
-    <div class="app-grid">
+    <nav class="app-grid" aria-label="Applications">
       <a href="poll.html" class="app-icon">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 5h16v2H4V5zm0 6h10v2H4v-2zm0 6h16v2H4v-2zm14-9 3 3-3 3V8z"/>
         </svg>
-        <div class="app-name">Poll</div>
+        <span class="app-name">Poll</span>
       </a>
 
-      <div class="app-grid">
       <a href="doodle.html" class="app-icon">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 5h16v2H4V5zm0 6h10v2H4v-2zm0 6h16v2H4v-2zm14-9 3 3-3 3V8z"/>
         </svg>
-        <div class="app-name">Doodle</div>
+        <span class="app-name">Doodle</span>
       </a>
 
       <a href="fatfighteres.html" class="app-icon app-placeholder">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-7 13H7v-2h5v2zm5-4H7v-2h10v2zm0-4H7V6h10v2z"/>
         </svg>
-        <div class="app-name">Fat Fighters</div>
+        <span class="app-name">Fat Fighters</span>
       </a>
 
       <a href="deliveries.html" class="app-icon app-placeholder">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2 1 21h22L12 2zm1 16h-2v-2h2v2zm0-4h-2V9h2v5z"/>
         </svg>
-        <div class="app-name">Deliveries</div>
+        <span class="app-name">Deliveries</span>
       </a>
-    </div>
 
       <a href="gland_plates.html" class="app-icon app-placeholder">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2 1 21h22L12 2zm1 16h-2v-2h2v2zm0-4h-2V9h2v5z"/>
         </svg>
-        <div class="app-name">Gland Plate Glands</div>
+        <span class="app-name">Gland Plate Glands</span>
       </a>
-    </div>
 
-    <a href="darts.html" class="app-icon app-placeholder">
-        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <a href="darts.html" class="app-icon app-placeholder">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 2 1 21h22L12 2zm1 16h-2v-2h2v2zm0-4h-2V9h2v5z"/>
         </svg>
-        <div class="app-name">Darts</div>
+        <span class="app-name">Darts</span>
       </a>
-    </div>
+    </nav>
 
-    <div class="small-note">
-      More apps will be added here as they are developed.
-    </div>
-  </div>
+    <p class="small-note">More apps will be added here as they are developed.</p>
+  </main>
 </body>
 </html>
