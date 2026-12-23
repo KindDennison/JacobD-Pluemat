@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Darts Scorer V7</title>
+<title>Darts Scorer V8</title>
 <style>
 :root{--bg:#111;--panel:#1d1d1d;--fg:#eee;--acc:#2ecc71;--red:#e74c3c;--mut:#888}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -58,13 +58,14 @@ dialog{background:var(--panel);color:var(--fg);border:1px solid #444;border-radi
 </section>
 <section class="panel" style="grid-column:1/-1">
   <h2>Camera scoring (beta)</h2>
-  <p style="color:var(--mut);margin-top:0">Mount the phone facing an empty board, 20 at the top, then start the camera. Darts are scored as they land. Pull them out to move to the next player.</p>
+  <p style="color:var(--mut);margin-top:0">Mount the phone to one side of an empty board at about 45°, then start the camera and choose which side it is on. Darts are scored as they land. Pull them out to move to the next player.</p>
   <div class="row">
     <button onclick="startCam()">Start camera</button>
     <button onclick="startCal()">Calibrate by hand</button>
     <label><input type="checkbox" id="motion" checked> Auto score</label>
     <label>Noise filter <input type="range" id="sens" min="2" max="40" value="12"></label>
-    <label>Barrel length <input type="range" id="barrelLen" min="20" max="100" step="1" value="55"><output id="barrelVal">55 mm</output></label>
+    <label>Phone is <select id="camSide"><option value="left">left of board</option><option value="right">right of board</option><option value="below">below board</option><option value="above">above board</option></select></label>
+    <label>Tip offset <input type="range" id="barrelLen" min="0" max="40" step="1" value="5"><output id="barrelVal">5 mm</output></label>
     <span id="camMsg" style="color:#f1c40f"></span>
   </div>
   <div id="camWrap"><video id="cam" playsinline muted></video><canvas id="ov"></canvas></div>
@@ -492,8 +493,9 @@ function diffMask(cur,ref,TH){
   }
   return out;
 }
+let liveTip=null, liveBlob=null, lastB=null; // lastB = board as it was after the last dart
 function setEmpty(g){
-  emptyB=blur3(g); prevB=emptyB.slice();
+  emptyB=blur3(g); prevB=emptyB.slice(); lastB=emptyB.slice();
   liveTip=null;liveBlob=null;
   bigSince=0; still=0; hand=false; hasDarts=false; waitClear=false;
 }
@@ -504,7 +506,6 @@ function setEmptyNow(){
   setEmpty(fl.g); camMsg('Empty board captured.');
 }
 
-let liveTip=null, liveBlob=null;
 function show(g,diff,tip){
   const c=document.getElementById('dbg').getContext('2d'), im=c.createImageData(N,N);
   for(let i=0;i<N*N;i++)im.data.set([g[i],g[i],g[i],255],i*4);
@@ -542,24 +543,24 @@ function largestBlob(list){
   return best;
 }
 /*
- * Tip geometry:
- * The detected component normally contains the flight, shaft and barrel.
- * The flight end is wider than the board-facing barrel end. Find the two
- * endpoint widths along the dart's principal axis, choose the wider end as
- * the flight end, then extend from the opposite (barrel/point) end AWAY from
- * the flight by the user-adjustable barrel length.
- *
- * Coordinates are in the rectified board plane (millimetres), so this offset
- * is independent of camera resolution and preview zoom.
+ * Tip geometry (side-mounted camera):
+ * In the flattened image, anything sticking out of the board appears shifted
+ * AWAY from the camera. So the tip is the end of the dart nearest the camera
+ * side. An optional small offset allows for the thin point not being detected.
+ * Coordinates are board millimetres.
  */
 const barrelLenEl=document.getElementById('barrelLen');
 const barrelValEl=document.getElementById('barrelVal');
-let barrelPoint=Number(localStorage.getItem('dartsBarrelLength'))||55;
+let barrelPoint=Number(localStorage.getItem('dartsTipOffset')??5);
+const CAM_DIR={left:[-1,0],right:[1,0],below:[0,-1],above:[0,1]};
+const sideEl=document.getElementById('camSide');
+sideEl.value=localStorage.getItem('dartsCamSide')||'left';
+sideEl.onchange=()=>localStorage.setItem('dartsCamSide',sideEl.value);
 barrelLenEl.value=barrelPoint;
 function updateBarrelLength(){
   barrelPoint=+barrelLenEl.value;
   barrelValEl.textContent=barrelPoint+' mm';
-  localStorage.setItem('dartsBarrelLength',String(barrelPoint));
+  localStorage.setItem('dartsTipOffset',String(barrelPoint));
 }
 barrelLenEl.addEventListener('input',updateBarrelLength);
 updateBarrelLength();
@@ -571,90 +572,62 @@ function dartTip(blob){
   const mx=p.reduce((s,q)=>s+q[0],0)/n, my=p.reduce((s,q)=>s+q[1],0)/n;
   let xx=0,yy=0,xy=0;
   p.forEach(([x,y])=>{xx+=(x-mx)**2;yy+=(y-my)**2;xy+=(x-mx)*(y-my)});
-  const a=0.5*Math.atan2(2*xy,xx-yy), ux=Math.cos(a), uy=Math.sin(a);
-  const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy,o:-(x-mx)*uy+(y-my)*ux}))
-           .sort((i,j)=>i.t-j.t);
-
-  // Restore the original endpoint-width measurement to avoid the broader
-  // percentile window introduced in V6, which made noisy blobs less stable.
-  const width=arr=>Math.max(...arr.map(v=>v.o))-Math.min(...arr.map(v=>v.o));
-  const e=Math.max(3,Math.floor(n*0.08));
-  const startIsNarrow=width(q.slice(0,e))<width(q.slice(-e));
-
-  // V5/V6 projected from the narrow end. Your camera test shows that end is
-  // the flight-side end in this view. Reverse the endpoint: start at the
-  // opposite end and project outward from there to estimate the board tip.
-  const end=startIsNarrow?q[n-1]:q[0];
-  const sign=startIsNarrow?1:-1;
-  const tip={x:end.x+sign*ux*barrelPoint,
-             y:end.y+sign*uy*barrelPoint};
-  const other=startIsNarrow?q[0]:q[n-1];
-  return {
-    x:tip.x,y:tip.y,
-    barrel:{x:end.x,y:end.y},
-    flight:{x:other.x,y:other.y},
-    axis:{x:ux*sign,y:uy*sign},
-    length:barrelPoint
-  };
+  const a=0.5*Math.atan2(2*xy,xx-yy);
+  let ux=Math.cos(a), uy=Math.sin(a);
+  const c=CAM_DIR[sideEl.value];
+  if(ux*c[0]+uy*c[1]<0){ux=-ux;uy=-uy} // axis now points flight -> tip
+  const q=p.map(([x,y])=>({x,y,t:(x-mx)*ux+(y-my)*uy})).sort((i,j)=>i.t-j.t);
+  const e=Math.min(n,Math.max(3,Math.floor(n*0.03)));
+  const avg=arr=>({x:arr.reduce((s,v)=>s+v.x,0)/arr.length, y:arr.reduce((s,v)=>s+v.y,0)/arr.length});
+  const end=avg(q.slice(-e)), other=avg(q.slice(0,e));
+  return {x:end.x+ux*barrelPoint, y:end.y+uy*barrelPoint,
+          barrel:end, flight:other, axis:{x:ux,y:uy}, length:barrelPoint};
 }
 function resetMotionRef(){ waitClear=true; hasDarts=false; still=0; hand=false; bigSince=0 }
 function detect(){
   if(!H||!video.videoWidth) return;
-  const fl=flatten(grabFrame()); if(!fl) return;
-  const g=fl.g;
-  if(fl.cover<0.5) return;
-  const curB=blur3(g);
+  const fl=flatten(grabFrame()); if(!fl||fl.cover<0.5) return;
+  const g=fl.g, curB=blur3(g);
   if(!emptyB){ setEmpty(g); return }
   const sv=+document.getElementById('sens').value;
-  const TH=10+sv*1.5;
-  const blobMin=Math.max(10,sv*3);
-  const movedMin=Math.max(8,blobMin/2);
+  const TH=10+sv*1.5, blobMin=Math.max(10,sv*3), movedMin=Math.max(8,blobMin/2);
   const moved=diffMask(curB,prevB,TH).length;
   prevB=curB;
-  const diff=diffMask(curB,emptyB,TH);
-  const previewBlob=diff.length>=blobMin?largestBlob(diff):null;
-  liveBlob=previewBlob;
-  liveTip=previewBlob&&previewBlob.length>=blobMin?dartTip(previewBlob):null;
-  show(g,diff,liveTip);
+  const diff=diffMask(curB,emptyB,TH);  // everything on the board
+  const fresh=diffMask(curB,lastB,TH);  // only what's new since the last dart
+  const blob=fresh.length>=blobMin?largestBlob(fresh):null;
+  const bm=blob&&blob.length>=blobMin?dartTip(blob):null;
+  liveBlob=blob; liveTip=bm;
+  show(g,fresh,bm);
 
-  /* Hand in shot, or the camera/tripod has moved: the scene changed but is not moving. */
-  if(diff.length>AREA*0.06){
-    if(moved<movedMin){
-      if(!bigSince) bigSince=performance.now();
-      if(performance.now()-bigSince>2000){ setEmpty(g); camMsg('Board re-checked after camera movement.'); }
-    } else bigSince=0;
-    hand=true; still=0; return;
-  }
-  bigSince=0;
+  still=moved<movedMin?still+1:0;
+  if(still<3){ bigSince=0; if(fresh.length>AREA*0.06) hand=true; return }
 
-  still = moved<movedMin ? still+1 : 0;
-  if(still<3) return;
-  const blob=largestBlob(diff);
-
-  /* Board empty again: darts have been pulled out. */
-  if(diff.length<blobMin*0.5){
+  if(diff.length<blobMin*0.5){          // board is empty again
     if(hasDarts||waitClear){
       if(!waitClear&&S.turn.length&&hasDarts) endTurn();
-      waitClear=false; hasDarts=false;liveTip=null;liveBlob=null;
+      waitClear=false; hasDarts=false; liveTip=null; liveBlob=null;
       S.players.forEach(q=>q.lastDarts=[]); render();
     }
-    hand=false; still=0;
+    hand=false; still=0; bigSince=0;
     for(let k=0;k<N*N;k++) if(MASK[k]) emptyB[k]+=(curB[k]-emptyB[k])*0.1;
+    lastB.set(emptyB);
     return;
   }
-  if(blob.length<blobMin) return;
-  if(waitClear) return;
-  if(hand){hand=false; return}
-  if(S.turn.length>=3) return;
-  const bm=dartTip(blob);
-  if(!bm)return;
-  const p=S.players[S.cur];
-  const known=[...(S.turn||[]),...(p?(p.lastDarts||[]):[])].filter(d=>d.pos);
-  if(known.some(d=>Math.hypot(d.pos.x-bm.x,d.pos.y-bm.y)<22)){ still=0; return }
+  if(fresh.length>AREA*0.06){           // hand in shot or camera moved
+    hand=true;
+    if(!bigSince) bigSince=performance.now();
+    if(performance.now()-bigSince>2000){ setEmpty(g); camMsg('Board re-checked after camera movement.'); }
+    return;
+  }
+  bigSince=0;
+  if(waitClear||!bm||S.turn.length>=3) return;
+  if(hand){ hand=false; return }
+
   const sc=scoreAt(bm.x,bm.y);
   addDart(sc.v,sc.m,sc.label,{x:bm.x,y:bm.y});
-  hasDarts=true; still=0;
-  camMsg('Scored '+sc.label+' (tip estimate, '+barrelPoint+' mm). Wrong? Undo, then tap the board.');
+  lastB=curB.slice(); hasDarts=true; still=0;
+  camMsg('Scored '+sc.label+'. Wrong? Undo, then tap the board.');
   navigator.vibrate?.(100);
 }
 
